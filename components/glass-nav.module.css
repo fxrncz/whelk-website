@@ -1,0 +1,173 @@
+.bar {
+  --tint: rgb(255 255 255 / 0.5);
+  --ink: #000;
+  --lens: rgb(255 255 255 / 0.62);
+  --shine: rgb(255 255 255 / 0.95);
+  --edge: rgb(0 0 0 / 0.1);
+  /* Set by the component where the browser can bend what is behind the glass. */
+  --refraction: ;
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 40;
+  width: min(25rem, calc(100vw - 1.5rem));
+  border-radius: 999px;
+  color: var(--ink);
+  background: var(--tint);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: var(--refraction) blur(11px) saturate(180%);
+  box-shadow:
+    0 0 0 0.5px var(--edge),
+    0 12px 36px rgb(0 0 0 / 0.16),
+    0 2px 6px rgb(0 0 0 / 0.06);
+  translate: -50% 0;
+  transition:
+    background-color 400ms,
+    color 400ms;
+  animation: arrive 900ms 750ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.bar[data-dark] {
+  --tint: rgb(44 44 48 / 0.55);
+  --ink: #fff;
+  --lens: rgb(255 255 255 / 0.2);
+  --shine: rgb(255 255 255 / 0.38);
+  --edge: rgb(255 255 255 / 0.12);
+}
+@keyframes arrive {
+  from {
+    transform: translateY(150%);
+  }
+}
+
+/* The grain of frosted glass. */
+.bar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3CfeComponentTransfer%3E%3CfeFuncR type='linear' slope='3' intercept='-1'/%3E%3CfeFuncG type='linear' slope='3' intercept='-1'/%3E%3CfeFuncB type='linear' slope='3' intercept='-1'/%3E%3CfeFuncA type='linear' slope='0' intercept='1'/%3E%3C/feComponentTransfer%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23g)'/%3E%3C/svg%3E")
+    0 0 / 80px 80px;
+  opacity: 0.13;
+  pointer-events: none;
+}
+/* Light along the rim: strongest at the top left, and coming out again at the bottom right. */
+.bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1.25px;
+  border-radius: inherit;
+  background: linear-gradient(155deg, var(--shine), transparent 38%, transparent 62%, var(--shine));
+  -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+.bar ul {
+  position: relative;
+  display: flex;
+  padding: 5px;
+}
+/* The lens. */
+.bar ul::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 0;
+  width: var(--w, 0);
+  border-radius: 999px;
+  background: var(--lens);
+  box-shadow:
+    inset 0 0 0 0.5px var(--shine),
+    0 2px 10px rgb(0 0 0 / 0.1);
+  opacity: 0;
+  transform: translateX(var(--x, 0));
+}
+.bar ul[data-ready]::before {
+  --spring: linear(
+    0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%,
+    1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%,
+    0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1
+  );
+  opacity: 1;
+  transition:
+    transform 700ms var(--spring),
+    width 700ms var(--spring),
+    background-color 400ms,
+    opacity 300ms;
+}
+.bar li {
+  position: relative;
+  flex: 1 1 0;
+}
+.bar a {
+  display: flex;
+  height: 50px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+.bar a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.bar svg {
+  width: 21px;
+  height: 21px;
+  transition: transform 300ms cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.bar a:active svg {
+  transform: scale(0.84);
+}
+.bar a[aria-current] {
+  font-weight: 600;
+}
+
+@media (min-width: 48rem) {
+  .bar {
+    bottom: 1.5rem;
+    width: auto;
+  }
+  .bar a {
+    flex-direction: row;
+    gap: 8px;
+    padding: 0 20px;
+    font-size: 14px;
+    letter-spacing: -0.01em;
+  }
+  .bar svg {
+    width: 19px;
+    height: 19px;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .bar {
+    --tint: #f2f2f7;
+    --lens: #fff;
+  }
+  .bar[data-dark] {
+    --tint: #1c1c1e;
+    --lens: #48484a;
+  }
+  .bar::before {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+  .bar ul[data-ready]::before,
+  .bar svg {
+    transition: none;
+  }
+}

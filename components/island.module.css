@@ -1,0 +1,313 @@
+/* Sizes, colours and curves come from the app (dynamic-island/src/routes/+page.svelte). */
+@property --accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #7be495;
+}
+
+.frame {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 50;
+  height: 190px;
+  overflow: hidden;
+  pointer-events: none;
+}
+.surface {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 540px;
+  height: 190px;
+  margin-left: -270px;
+  background: #000;
+  color: #fff;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: --accent 600ms;
+}
+
+.art,
+.bars {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+.art {
+  z-index: 1;
+  width: 60px;
+  height: 60px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.art:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: -4px;
+}
+.cover {
+  position: absolute;
+  inset: 0;
+  animation: cover 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: opacity 250ms;
+}
+.paused {
+  opacity: 0.6;
+}
+@keyframes cover {
+  from {
+    transform: translateX(100%);
+  }
+}
+.bars {
+  pointer-events: none;
+}
+.equalizer {
+  display: flex;
+  gap: 2px;
+  width: 18px;
+  height: 14px;
+}
+.equalizer i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: scaleY(0.25);
+}
+
+/* Text leaves at once and arrives when the shape is well on its way. */
+.view {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 90ms,
+    visibility 0s 90ms;
+}
+.on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 220ms 80ms;
+}
+.compact {
+  padding: 0 36px;
+  font-size: 12px;
+  line-height: 34px;
+  text-align: center;
+  pointer-events: none;
+}
+.swap {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.peek {
+  top: 36px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 56px;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.peek b {
+  font-weight: 600;
+}
+.peek span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #b0b0b6;
+}
+.full {
+  height: 150px;
+}
+.source {
+  position: absolute;
+  top: 9px;
+  left: 24px;
+  font-size: 11px;
+  line-height: 16px;
+  color: #b0b0b6;
+}
+.text {
+  position: absolute;
+  top: 42px;
+  left: 98px;
+  right: 144px;
+  display: flex;
+  height: 60px;
+  flex-direction: column;
+  justify-content: center;
+  animation: text 380ms 80ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.text > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.text b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.text span {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: #b0b0b6;
+}
+@keyframes text {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+.controls {
+  position: absolute;
+  top: 52px;
+  right: 12px;
+  display: flex;
+  gap: 4px;
+}
+.controls button {
+  position: relative;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.controls button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #2c2c2e;
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity 160ms,
+    transform 280ms cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+@media (hover: hover) {
+  .controls button:hover::before {
+    opacity: 1;
+    transform: none;
+  }
+}
+.controls button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+.controls svg,
+.toggle {
+  position: relative;
+  width: 21px;
+  height: 21px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-linejoin: round;
+  transition: transform 320ms cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.controls button:active svg,
+.controls button:active .toggle {
+  transform: scale(0.8);
+  transition-duration: 90ms;
+}
+/* Two bars that become the two halves of a triangle. */
+.toggle i {
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  transition: clip-path 260ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+.toggle i:first-child {
+  clip-path: polygon(20% 6%, 58% 28%, 58% 72%, 20% 94%);
+}
+.toggle i:last-child {
+  clip-path: polygon(57% 27.5%, 96% 50%, 96% 50%, 57% 72.5%);
+}
+.playing i:first-child {
+  clip-path: polygon(17% 10%, 41% 10%, 41% 90%, 17% 90%);
+}
+.playing i:last-child {
+  clip-path: polygon(59% 10%, 83% 10%, 83% 90%, 59% 90%);
+}
+
+.timeline {
+  position: absolute;
+  top: 115px;
+  left: 24px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.timeline time {
+  min-width: 30px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  color: #b0b0b6;
+}
+.timeline time:last-child {
+  text-align: right;
+}
+.bar {
+  position: relative;
+  height: 16px;
+  flex: 1;
+}
+.rail {
+  position: absolute;
+  inset: 6px 0;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #3a3a3c;
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.rail div {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: 0 0;
+}
+.bar:hover .rail {
+  transform: scaleY(1.5);
+}
+.bar:has(input:focus-visible) .rail {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+/* Invisible, but does the work: mouse, touch and keyboard. */
+.bar input {
+  position: absolute;
+  inset: -5px 0;
+  width: 100%;
+  height: 26px;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+
+/* Phones: no room to keep the text centred next to the cover. */
+@media (max-width: 511px) {
+  .peek {
+    padding: 0 40px 0 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface *,
+  .surface *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}

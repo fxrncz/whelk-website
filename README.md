@@ -1,34 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# di-website
 
-## Getting Started
+The download page for Whelk, the app in `../dynamic-island`.
 
-First, run the development server:
-
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```sh
+npm run dev      # http://localhost:3000
+npm run build && npm start
+npm run lint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Built with Next.js 16, Tailwind CSS 4, shadcn/ui (Radix), GSAP and Lenis. The wallpaper is plain WebGL.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Naming and releasing
 
-## Learn More
+Edit [`lib/site.ts`](lib/site.ts):
 
-To learn more about Next.js, take a look at the following resources:
+- `name`: the app's name.
+- `url`: the subdomain, for link previews.
+- `downloads`: links to the installers. While both are `null`, the page says the app is not out yet.
+- `version`: keep in step with `../dynamic-island/src-tauri/tauri.conf.json`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The app's repository is private, so links to its GitHub releases will not work for visitors. Host the installers somewhere public.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Where things are
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `app/page.tsx`: the page and its text
+- `app/globals.css`: colours, type and the opening animation
+- `components/island.tsx`: the live demo. `lib/island/` holds the app's own shapes and springs; if those change in the app, copy them here
+- `components/scroll-motion.tsx`: smooth scrolling and reveals, driven by class names
+- `components/shell.tsx`: the wallpaper, one fragment shader. Follows the song on the demo island through `lib/island/now-playing.ts`
+- `components/glass-nav.tsx`: the glass navigation. To add an item, extend `ITEMS` and give its section an `id` and `data-section`; dark sections need `data-tone="dark"`
+- `components/hero.tsx`: the hero's button and clock
+- `components/ui/`: shadcn components. Add more with `npx shadcn@latest add <name>`
+- `.claude/skills/`: motion and design skills copied from the portfolio
