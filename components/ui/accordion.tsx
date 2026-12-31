@@ -64,9 +64,12 @@ function AccordionContent({
       data-slot="accordion-content"
       // Always rendered, so the text is in the HTML for search engines and without JavaScript.
       forceMount
-      className="overflow-hidden text-sm data-open:animate-accordion-down data-closed:invisible data-closed:h-0 data-closed:animate-accordion-up [@media(scripting:none)]:visible! [@media(scripting:none)]:h-auto! [@media(scripting:none)]:animate-none!"
+      className="group/content text-sm"
       {...props}
     >
+      {/* Not on the content itself: Radix switches transitions off there, to measure it. */}
+      <div className="grid transition-[grid-template-rows,visibility] duration-300 ease-out-quint group-data-open/content:grid-rows-[1fr] group-data-closed/content:invisible group-data-closed/content:grid-rows-[0fr] motion-reduce:transition-none [@media(scripting:none)]:visible! [@media(scripting:none)]:grid-rows-[1fr]!">
+      <div className="min-h-0 overflow-hidden">
       <div
         className={cn(
           "pt-0 pb-2.5 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
@@ -74,6 +77,8 @@ function AccordionContent({
         )}
       >
         {children}
+      </div>
+      </div>
       </div>
     </AccordionPrimitive.Content>
   )

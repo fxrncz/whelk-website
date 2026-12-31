@@ -72,8 +72,27 @@
 .equalizer i {
   flex: 1;
   border-radius: 2px;
+  --i: 0;
   background: var(--accent);
   transform: scaleY(0.25);
+  /* They grow out of nothing after the intro, from left to right. */
+  animation: grow 620ms cubic-bezier(0.2, 1.7, 0.4, 1) backwards;
+  animation-delay: calc(var(--landed) + 0.3s + var(--i) * 70ms);
+}
+.equalizer i:nth-child(2) {
+  --i: 1;
+}
+.equalizer i:nth-child(3) {
+  --i: 2;
+}
+.equalizer i:nth-child(4) {
+  --i: 3;
+}
+@keyframes grow {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
 }
 
 /* Text leaves at once and arrives when the shape is well on its way. */
@@ -105,6 +124,28 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Letters roll up into place: with every new title, and each time the island announces one. */
+.letter {
+  display: inline-block;
+  font-style: normal;
+  white-space: pre;
+}
+.swap .letter,
+.peek.on .letter {
+  animation: roll 520ms cubic-bezier(0.16, 1.2, 0.3, 1) backwards;
+  animation-delay: calc(var(--begin, 90ms) + var(--i) * 22ms);
+}
+/* The first one waits for the intro. */
+.first {
+  --begin: calc(var(--landed) + 0.12s);
+}
+@keyframes roll {
+  from {
+    opacity: 0;
+    transform: translateY(95%) rotateX(-80deg);
+    filter: blur(3px);
+  }
 }
 .peek {
   top: 36px;

@@ -1,96 +1,115 @@
 "use client";
 
 import { useEffect } from "react";
+import { isLite, looksSlow, setLite, watchScrolling } from "@/lib/quality";
 
 /*
- * Smooth scrolling and reveals for the whole page, driven by class names so that the sections can
- * stay server components:
- *   .reveal   rises from behind its mask        .rule   a line that draws in from the left
- *   .fade     lifts and fades in                .word   lights up as it is scrolled past
- * Loaded after the page is interactive. Without JavaScript, or with reduced motion, everything is
- * simply visible. Only what is still below the screen gets hidden, so nothing ever blinks.
+ * Everything that happens while scrolling, driven by class names so that the sections can stay
+ * server components. Observers only set attributes; the movement is CSS, off the main thread.
+ *   .reveal   rises from behind its mask        .rule    a line that draws in from the left
+ *   .fade     lifts and fades in                .lyric   lights up in the middle of the screen
+ *   .scene    gets `data-on` while it can be seen, and only moves then
+ * Without JavaScript everything is simply visible. Only what is still below the screen gets
+ * hidden, so nothing ever blinks.
  */
+const STAGGER_MS: Record<string, number> = { reveal: 40, rule: 60, fade: 70 };
+
 export function ScrollMotion() {
   useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (looksSlow()) setLite();
+    const root = document.documentElement;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const all = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector));
+    const observers: IntersectionObserver[] = [];
+    const observe = (
+      items: Element[],
+      options: IntersectionObserverInit,
+      run: (entries: IntersectionObserverEntry[], observer: IntersectionObserver) => void,
+    ) => {
+      const observer = new IntersectionObserver(run, options);
+      items.forEach((item) => observer.observe(item));
+      observers.push(observer);
+    };
+
+    // ── Once, on the way down
+    if (!still) {
+      const waiting = new Map<Element, HTMLElement>();
+      for (const item of all(".reveal, .rule, .fade")) {
+        if (item.getBoundingClientRect().top <= innerHeight) continue;
+        item.dataset.wait = "";
+        // The parent is watched: the item itself is moved out of place.
+        waiting.set(item.parentElement!, item);
+      }
+      observe([...waiting.keys()], { rootMargin: "0px 0px -8% 0px" }, (entries, observer) => {
+        const nth: Record<string, number> = {};
+        for (const { target, isIntersecting, boundingClientRect } of entries) {
+          // Also what was jumped over.
+          if (!isIntersecting && boundingClientRect.top > 0) continue;
+          const item = waiting.get(target)!;
+          const kind = Object.keys(STAGGER_MS).find((name) => item.classList.contains(name))!;
+          nth[kind] = (nth[kind] ?? -1) + 1;
+          item.style.transitionDelay = `${nth[kind] * STAGGER_MS[kind]}ms`;
+          delete item.dataset.wait;
+          observer.unobserve(target);
+        }
+      });
+    }
+
+    // ── The line that is being sung
+    let sung: HTMLElement | null = null;
+    root.dataset.live = "";
+    observe(all(".lyric"), { rootMargin: "-50% 0px -50% 0px" }, (entries) => {
+      const next = entries.find((e) => e.isIntersecting)?.target as HTMLElement | undefined;
+      if (!next || next === sung) return;
+      if (sung) delete sung.dataset.on;
+      next.dataset.on = "";
+      sung = next;
+    });
+
+    // ── Scenes
+    observe(all(".scene"), { threshold: [0, 0.4] }, (entries) => {
+      for (const { target, intersectionRatio, isIntersecting } of entries) {
+        if (intersectionRatio >= 0.4) (target as HTMLElement).dataset.on = "";
+        else if (!isIntersecting) delete (target as HTMLElement).dataset.on;
+      }
+    });
+
+    // The hero stays put while the page slides over it, so the browser thinks it can be seen.
+    const onFocus = (e: FocusEvent) => {
+      const target = e.target as Element;
+      const hero = target.closest(".hero");
+      if (scrollY > 40 && hero && target.matches(":focus-visible") && getComputedStyle(hero).position === "sticky") scrollTo({ top: 0 });
+    };
+    document.addEventListener("focusin", onFocus);
+
+    // Only for a mouse wheel; touch and slow devices scroll by themselves, which is always smoother.
     let stopped = false;
-    let cleanup: (() => void) | undefined;
-
-    void Promise.all([import("gsap"), import("gsap/ScrollTrigger"), import("lenis")]).then(
-      ([{ default: gsap }, { ScrollTrigger }, { default: Lenis }]) => {
-        if (stopped) return;
-        gsap.registerPlugin(ScrollTrigger);
-
-        const lenis = new Lenis({
+    let lenis: { destroy(): void } | undefined;
+    if (!still && !isLite() && matchMedia("(hover: hover) and (pointer: fine)").matches) {
+      void import("lenis").then(({ default: Lenis }) => {
+        if (stopped || isLite()) return;
+        lenis = new Lenis({
           duration: 1.05,
           easing: (t) => 1 - Math.pow(1 - t, 2.2),
           wheelMultiplier: 0.8,
           anchors: true,
-          autoRaf: false,
+          autoRaf: true,
         });
-        lenis.on("scroll", ScrollTrigger.update);
-        const tick = (time: number) => lenis.raf(time * 1000);
-        gsap.ticker.add(tick);
-        gsap.ticker.lagSmoothing(0);
+      });
+    }
 
-        const context = gsap.context(() => {
-          const below = (selector: string) =>
-            gsap.utils
-              .toArray<HTMLElement>(selector)
-              .filter((el) => el.getBoundingClientRect().top > window.innerHeight);
-          const reveal = (selector: string, from: gsap.TweenVars, to: gsap.TweenVars) => {
-            const items = below(selector);
-            if (!items.length) return;
-            // Triggered by the parent: the items themselves are moved out of place.
-            const byParent = new Map(items.map((el) => [el.parentElement!, el]));
-            gsap.set(items, from);
-            ScrollTrigger.batch([...byParent.keys()], {
-              start: "top 92%",
-              once: true,
-              onEnter: (parents) =>
-                gsap.to(parents.map((el) => byParent.get(el as HTMLElement)!), { ...to, clearProps: "transform,opacity" }),
-            });
-          };
-          reveal(".reveal", { yPercent: 140 }, { yPercent: 0, duration: 0.9, stagger: 0.04, ease: "expo.out" });
-          reveal(".rule", { scaleX: 0 }, { scaleX: 1, duration: 1.2, stagger: 0.06, ease: "expo.inOut" });
-          reveal(".fade", { y: 28, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.07, ease: "power3.out" });
+    const onLite = () => lenis?.destroy();
+    addEventListener("lite", onLite);
+    const stopWatching = isLite() ? undefined : watchScrolling();
 
-          const words = gsap.utils.toArray<HTMLElement>(".word");
-          if (words.length) {
-            gsap.fromTo(
-              words,
-              { opacity: 0.15 },
-              {
-                opacity: 1,
-                stagger: 0.1,
-                ease: "none",
-                scrollTrigger: { trigger: words[0].parentElement, start: "top 85%", end: "bottom 50%", scrub: true },
-              },
-            );
-          }
-        });
-
-        // Opening a question changes the height of the page.
-        let timer: ReturnType<typeof setTimeout>;
-        const resize = new ResizeObserver(() => {
-          clearTimeout(timer);
-          timer = setTimeout(() => ScrollTrigger.refresh(), 200);
-        });
-        resize.observe(document.body);
-
-        cleanup = () => {
-          clearTimeout(timer);
-          resize.disconnect();
-          context.revert();
-          gsap.ticker.remove(tick);
-          gsap.ticker.lagSmoothing(500, 33);
-          lenis.destroy();
-        };
-      },
-    );
     return () => {
       stopped = true;
-      cleanup?.();
+      stopWatching?.();
+      removeEventListener("lite", onLite);
+      lenis?.destroy();
+      document.removeEventListener("focusin", onFocus);
+      observers.forEach((observer) => observer.disconnect());
+      all("[data-wait]").forEach((item) => delete item.dataset.wait);
     };
   }, []);
   return null;

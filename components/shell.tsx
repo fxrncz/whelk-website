@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { nowPlaying, type NowPlaying } from "@/lib/island/now-playing";
+import { AWAY_MS, drawsInSoftware, isLite, setLite } from "@/lib/quality";
+import { cn } from "@/lib/utils";
 
 /*
  * The wallpaper: the inside of a whelk, turning like a record while the island plays. It takes its
@@ -17,6 +19,7 @@ uniform float uHorizon;           // where the text above ends, 0..1 from the bo
 uniform float uSpin;
 uniform vec2 uLight;
 uniform vec3 uFrom, uTo, uAccent;
+uniform float uNight;             // 1: rises out of the dark instead of the light
 
 const float TAU = 6.2831853;
 const float GROWTH = 0.74;        // log of how much wider the shell gets with every turn
@@ -75,24 +78,32 @@ void main() {
 
   // Everything above and far away dissolves into the light.
   vec3 sky = mix(mix(vec3(1.0), uAccent, 0.5), mix(vec3(1.0), uAccent, 0.16), smoothstep(uHorizon, 1.0, up));
+  sky = mix(sky, uTo * 0.2, uNight);                // the same as tone-night in globals.css
   float mist = smoothstep(0.42, 1.0, length(q * vec2(0.34, 1.0)) * smoothstep(-0.7, 0.7, q.y));
   vec3 color = mix(body, sky, mist);
 
-  color += (hash(px) - 0.5) * 0.075;
+  color += (hash(px) - 0.5) * 0.075 * (1.0 - mist * uNight);
   gl_FragColor = vec4(color, 1.0);
 }`;
 
 /** Most pixels to draw per frame. Beyond this the picture is scaled up, which its softness hides. */
 const MAX_PIXELS = 1_500_000;
 const SPEED = 0.16;
+/** Until about then the black of the intro is in front. */
+const INTRO_MS = 1300;
 /** Draws at most about 60 times a second, also on 120 Hz screens. */
 const MIN_FRAME_MS = 14;
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
 
-function start(canvas: HTMLCanvasElement) {
+/** Compiles in the background where the browser can, as that may take a slow device a second. */
+function prepare(canvas: HTMLCanvasElement, night: boolean, watch: Element) {
   const gl = canvas.getContext("webgl", { alpha: false, antialias: false, powerPreference: "low-power" });
-  if (!gl) return;
+  if (!gl || drawsInSoftware(gl)) {
+    setLite();
+    // One shell is enough then; the end of the page keeps its glow.
+    if (!gl || night) return;
+  }
   const program = gl.createProgram()!;
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]] as const) {
     const shader = gl.createShader(type)!;
@@ -102,7 +113,22 @@ function start(canvas: HTMLCanvasElement) {
     gl.deleteShader(shader);
   }
   gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return;
+  const background = gl.getExtension("KHR_parallel_shader_compile");
+  let stop: (() => void) | undefined;
+  let frame = 0;
+  const ready = () => {
+    if (background && !gl.isContextLost() && !gl.getProgramParameter(program, background.COMPLETION_STATUS_KHR))
+      frame = requestAnimationFrame(ready);
+    else if (gl.getProgramParameter(program, gl.LINK_STATUS)) stop = start(canvas, gl, program, night, watch);
+  };
+  ready();
+  return () => {
+    cancelAnimationFrame(frame);
+    stop?.();
+  };
+}
+
+function start(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, program: WebGLProgram, night: boolean, watch: Element) {
   gl.useProgram(program);
   const buffer = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -112,14 +138,20 @@ function start(canvas: HTMLCanvasElement) {
   gl.vertexAttribPointer(gl.getAttribLocation(program, "p"), 2, gl.FLOAT, false, 0, 0);
   const at = (name: string) => gl.getUniformLocation(program, name);
   const [uRes, uHorizon, uSpin, uLight, uFrom, uTo, uAccent] = ["uRes", "uHorizon", "uSpin", "uLight", "uFrom", "uTo", "uAccent"].map(at);
+  gl.uniform1f(at("uNight"), night ? 1 : 0);
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   let now: NowPlaying | null = null;
   const colors = new Float32Array(9);
   const target = new Float32Array(9);
-  let horizon = 0.5;
+  let horizon = night ? 0.88 : 0.5;
+  // How much of the full resolution to draw. Goes down when frames take too long.
+  let detail = isLite() ? 0.6 : 1;
+  let slow = 0;
+  let frozen = false;
   let spin = 0.6;
-  let speed = 0;
+  // On arrival it is still slowing down, as if the record had just been put on.
+  let speed = night || still.matches || performance.now() > 5000 ? 0 : 4.5;
   const light = { x: -0.45, y: 0.6, toX: -0.45, toY: 0.6 };
   let visible = true;
   let lost = false;
@@ -142,10 +174,26 @@ function start(canvas: HTMLCanvasElement) {
       frame = requestAnimationFrame(tick);
       return;
     }
+    // Late more often than not: draw less, then blur less, and in the end hold still.
+    const late = last ? time - last : 0;
+    // After the first step 30 a second will do; some phones allow no more to save power.
+    if (late > (detail < 1 ? 40 : 24) && late < AWAY_MS) slow += late > 200 ? 5 : 1;
+    else if (late) slow = Math.max(0, slow - 1);
+    if (slow > 30) {
+      slow = 0;
+      if (detail > 0.4) {
+        if (detail < 1) setLite();
+        detail *= 0.65;
+        resize();
+      } else {
+        setLite();
+        frozen = true;
+      }
+    }
     const dt = last ? Math.min((time - last) / 1000, 0.05) : 1 / 60;
     last = time;
-    const toSpeed = now?.playing ? SPEED : 0;
-    speed += (toSpeed - speed) * (1 - Math.exp(-dt * 1.8));
+    const toSpeed = now?.playing && !frozen ? SPEED : 0;
+    if (time > INTRO_MS) speed += (toSpeed - speed) * (1 - Math.exp(-dt * 1.8));
     spin = (spin + speed * dt) % (Math.PI * 2);
     const blend = 1 - Math.exp(-dt * 3.2);
     let changing = 0;
@@ -181,21 +229,24 @@ function start(canvas: HTMLCanvasElement) {
       canvas.style.opacity = "1";
     }
     now = next;
-    if (changed && !still.matches) speed = 3.2; // a push, as if someone turned the record
+    if (changed && !still.matches && !frozen) speed = 3.2; // a push, as if someone turned the record
     wake();
   };
 
-  const text = canvas.closest("section")?.querySelector<HTMLElement>("[data-horizon]");
-  const size = new ResizeObserver(() => {
+  const text = night ? null : canvas.closest("section")?.querySelector<HTMLElement>("[data-horizon]");
+  const resize = () => {
     const { clientWidth: w, clientHeight: h } = canvas;
     if (!w || !h) return;
-    const scale = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (w * h)));
+    const scale = Math.min(devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (w * h))) * detail;
     canvas.width = Math.round(w * scale);
     canvas.height = Math.round(h * scale);
     gl.viewport(0, 0, canvas.width, canvas.height);
     // The shell stays below the text. Its offset, as its position on screen moves during the intro.
     if (text) horizon = Math.max(0.3, 1 - (text.offsetTop + text.offsetHeight) / h);
     if (now && !lost) draw();
+  };
+  const size = new ResizeObserver(() => {
+    resize();
     wake();
   });
   size.observe(canvas);
@@ -207,7 +258,7 @@ function start(canvas: HTMLCanvasElement) {
     cancelAnimationFrame(frame);
     frame = 0;
   });
-  seen.observe(canvas);
+  seen.observe(watch);
   const onMove = (e: PointerEvent) => {
     if (e.pointerType !== "mouse" || !visible) return;
     light.toX = (e.clientX / innerWidth - 0.5) * 1.5;
@@ -239,12 +290,36 @@ function start(canvas: HTMLCanvasElement) {
   };
 }
 
-export function Shell() {
+/**
+ * `watch` names the element whose visibility decides whether to draw, for when the shell itself is
+ * covered rather than scrolled away. The night version is only set up once it is near.
+ */
+export function Shell({ night = false, watch, className }: { night?: boolean; watch?: string; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => (canvas.current ? start(canvas.current) : undefined), []);
+  useEffect(() => {
+    const element = canvas.current;
+    if (!element) return;
+    const begin = () => prepare(element, night, (watch && document.querySelector(watch)) || element);
+    if (!night) return begin();
+    let stop: (() => void) | undefined;
+    const near = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        near.disconnect();
+        stop = begin();
+      },
+      { rootMargin: "60%" },
+    );
+    near.observe(element);
+    return () => {
+      near.disconnect();
+      stop?.();
+    };
+  }, [night, watch]);
   return (
-    <div aria-hidden className="shell absolute inset-0 -z-10">
-      <canvas ref={canvas} className="size-full opacity-0" />
+    <div aria-hidden className={cn("absolute -z-10", night ? "shell-night" : "shell", className)}>
+      {/* Seen only where there is no WebGL. */}
+      <canvas ref={canvas} className="relative size-full opacity-0" />
     </div>
   );
 }

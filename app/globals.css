@@ -43,6 +43,13 @@
   --destructive: #c4210f;
   --border: #d8d8dc;
   --radius: 1rem;
+  /* The cover of the song on the island. Replaced when it changes; see lib/island/now-playing.ts. */
+  --song-from: #ff7a45;
+  --song-to: #c2255c;
+  --song-accent: #ff9c73;
+  /* The intro: the black starts to draw up, and has become the island. See intro.module.css. */
+  --intro: 0.9s;
+  --landed: 1.85s;
   /* Size of the closed island. Keep in sync with `compact` in lib/island/shape.ts. */
   --notch: 220px;
 }
@@ -79,6 +86,120 @@
 @utility page-x {
   @apply px-5 sm:px-8 lg:px-[max(3rem,calc(50vw-38rem))];
 }
+/* ── The page wears the colours of the song ──────────────────────────────
+   Four mixtures, dark enough or light enough for text with any cover. */
+.tone-light,
+.tone-vivid,
+.tone-deep,
+.tone-night {
+  transition: background-color 900ms;
+}
+.tone-light {
+  background-color: color-mix(in oklab, var(--song-accent) 26%, white);
+  --muted-foreground: rgb(0 0 0 / 0.68);
+}
+.tone-vivid {
+  background-color: var(--song-from);
+}
+.tone-deep {
+  color: #fff;
+  background-color: color-mix(in oklab, var(--song-to) 56%, black);
+}
+.tone-night {
+  /* Height of the shell at the end of the page. */
+  --night: max(min(58svh, 36rem), 26vw);
+  color: #fff;
+  background-color: color-mix(in srgb, var(--song-to) 20%, black);
+}
+/* Sections lie on top of each other, like sheets in iOS. */
+.sheet {
+  position: relative;
+  z-index: 1;
+  border-radius: 2.25rem 2.25rem 0 0;
+}
+.sheet + .sheet {
+  margin-top: -2.25rem;
+}
+@media (min-width: 64rem) {
+  .sheet {
+    border-radius: 3.5rem 3.5rem 0 0;
+  }
+  .sheet + .sheet {
+    margin-top: -3.5rem;
+  }
+}
+
+/* The hero stays where it is while the first sheet slides over it, and moves back a little. Not where
+   it is taller than the screen: its lower part would never be seen. */
+@media (min-height: 34rem) {
+  .hero {
+    position: sticky;
+    top: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll()) {
+      .hero {
+        /* Not the shorthand: the build would put it last, and it resets the timeline. */
+        animation-name: recede, round;
+        animation-duration: auto;
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: scroll(root);
+        animation-range: 0 100svh;
+        transform-origin: 50% 30%;
+      }
+    }
+  }
+}
+@keyframes recede {
+  to {
+    transform: scale(0.9);
+  }
+}
+@keyframes round {
+  1%,
+  to {
+    border-radius: 2.25rem;
+  }
+}
+
+/* ── While scrolling (see scroll-motion.tsx) ─────────────────────────── */
+.reveal {
+  transition: transform 900ms var(--ease-out-expo);
+}
+.reveal[data-wait] {
+  transform: translateY(140%);
+}
+.rule {
+  transition: transform 1200ms cubic-bezier(0.87, 0, 0.13, 1);
+}
+.rule[data-wait] {
+  transform: scaleX(0);
+}
+.fade {
+  transition:
+    transform 800ms var(--ease-out-quint),
+    opacity 800ms ease-out;
+}
+.fade[data-wait] {
+  opacity: 0;
+  transform: translateY(1.75rem);
+}
+.lyric {
+  transform-origin: 0 50%;
+}
+[data-live] .lyric {
+  opacity: 0.44;
+  transform: scale(0.95);
+  transition:
+    opacity 500ms,
+    transform 700ms var(--ease-out-expo);
+}
+[data-live] .lyric[data-on] {
+  opacity: 1;
+  transform: none;
+}
+
 /* Clips a line that rises into place. Padded so tight letters are not cut off. */
 @utility mask {
   display: inline-block;
@@ -98,37 +219,51 @@
     0 6px 20px rgb(0 0 0 / 0.1);
 }
 
+[data-lite] .glass-button {
+  transition: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 /* Shown until the shell is drawn, and where it cannot be. */
 .shell {
-  background: radial-gradient(120% 80% at 50% 100%, #ff7a45, #ff9c73 40%, #ffeae1 75%);
+  background: radial-gradient(120% 80% at 50% 100%, var(--song-from), var(--song-accent) 40%, color-mix(in oklab, var(--song-accent) 20%, white) 75%);
 }
-.shell canvas {
+.shell-night {
+  background: radial-gradient(70% 90% at 50% 100%, var(--song-to), transparent);
+}
+:is(.shell, .shell-night) canvas {
   transition: opacity 500ms;
 }
 
 /* ── Intro ───────────────────────────────────────────────────────────────
-   The page opens black, and the black draws up into the island. CSS only, so
-   it starts with the first paint instead of waiting for JavaScript. */
-.cover {
-  animation: to-notch 0.95s cubic-bezier(0.87, 0, 0.13, 1) 0.1s both;
-}
-@keyframes to-notch {
-  from {
-    clip-path: inset(0 0 0 0 round 0 0 0 0);
-  }
-  99% {
-    visibility: visible;
-  }
-  to {
-    clip-path: inset(0 calc(50% - var(--notch) / 2) calc(100% - 34px) calc(50% - var(--notch) / 2) round 0 0 14px 14px);
-    visibility: hidden;
-  }
-}
-/* The headline drops out of the island, with the rest close behind. */
+   The rest of the page joins in with intro.module.css. */
+/* Drops out of the island, close behind the headline. */
 .intro-drop {
   /* Not `both`: a finished animation that still applies would stop the glass inside from blurring. */
   animation: drop 1s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  animation-delay: calc(0.65s + var(--i, 0) * 0.09s);
+  animation-delay: calc(var(--landed) - 0.1s + var(--i, 0) * 0.09s);
+}
+/* The menu bar comes in from the sides, away from the island. */
+.intro-side {
+  animation: side 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation-delay: calc(var(--landed) + 0.15s);
+}
+@keyframes side {
+  from {
+    opacity: 0;
+    transform: translateX(var(--side));
+  }
+}
+/* The wallpaper falls back into place while the black leaves. */
+.shell {
+  animation: settle 1.9s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--intro) + 0.25s) backwards;
+  transform-origin: 50% 74%;
+}
+@keyframes settle {
+  from {
+    transform: scale(1.55) rotate(-7deg);
+  }
 }
 @keyframes drop {
   from {
@@ -138,10 +273,16 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cover {
-    display: none;
-  }
+  .intro-side,
+  .shell,
   .intro-drop {
     animation: none;
+  }
+  .reveal,
+  .rule,
+  .fade,
+  [data-live] .lyric {
+    transform: none;
+    transition: none;
   }
 }

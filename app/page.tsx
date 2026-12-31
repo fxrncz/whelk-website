@@ -2,31 +2,26 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Downloads } from "@/components/downloads";
 import { GlassNav } from "@/components/glass-nav";
 import { Clock, NextSong } from "@/components/hero";
+import { Burst, Intro, Ripple } from "@/components/intro";
 import { Island } from "@/components/island";
 import { ScrollMotion } from "@/components/scroll-motion";
+import { Scenes } from "@/components/scenes";
 import { Shell } from "@/components/shell";
 import { Rise } from "@/components/split";
 import { States } from "@/components/states";
+import { Systems } from "@/components/systems";
 import { released, site } from "@/lib/site";
 
-const STATEMENT =
-  "Something is usually playing. This keeps it at the edge of the screen, where you can see it without looking for it, and stays out of the way until you reach for it.";
-
-const DETAILS = [
-  ["Fits around the camera", "On a MacBook with a notch, it widens so nothing hides behind it."],
-  ["Lyrics on the lock screen", "Lock your Mac while Spotify plays, and the words follow along, when they can be found."],
-  ["Takes its colour from the cover", "The bars and the progress line match whatever is playing."],
-  ["Jumps to the source", "Click the cover or the title to bring up your player."],
-  ["Leaves fullscreen alone", "It hides while a game, a video or a presentation has the whole screen."],
-  ["No extra window", "Nothing in the Dock or the taskbar. Settings and Quit are behind its small icon."],
-] as const;
-
-const COMPARISON = [
-  ["Plays along with", "Spotify, browsers and other media apps", "Any app that uses Windows media controls"],
-  ["Asks permission for", "Controlling Spotify, once", "Nothing"],
-  ["Sits", "Top centre, on every desktop, around the camera if there is one", "Top centre of the main screen"],
-  ["Lock screen", "Spotify's song, with lyrics when found", "Not shown"],
-] as const;
+/** Set as lyrics: each line lights up as it passes the middle of the screen. */
+const LYRICS = [
+  "Something is usually playing.",
+  "You just can't see what.",
+  "So you go looking for the window,",
+  "and lose your place.",
+  "This one stays at the top,",
+  "out of the way,",
+  "until you reach for it.",
+];
 
 const QUESTIONS = [
   [
@@ -41,7 +36,7 @@ const QUESTIONS = [
   ],
   [
     "Does it go online?",
-    "On a Mac, yes, for three things: the cover from Spotify, the artist's page when you click their name, and lyrics for the lock screen. For lyrics it sends the title and artist to lrclib.net, a free service. You can turn that off. On Windows it doesn't need to.",
+    "A little. To find lyrics, it sends the title and artist to lrclib.net, a free service. You can turn that off. On a Mac it also loads the cover from Spotify, and the artist's page when you click their name.",
   ],
   ["Can it start with my computer?", "Yes. There is a switch for that in its settings."],
 ] as const;
@@ -53,25 +48,30 @@ export default function Home() {
         Skip to content
       </a>
       <Island />
-      {/* The black the page opens with, on its way to becoming the island. */}
-      <div aria-hidden className="cover pointer-events-none fixed inset-0 z-60 bg-black" />
+      <Intro />
       <ScrollMotion />
       <GlassNav />
 
       <main id="main">
-        <section data-section="main" className="relative isolate flex h-svh min-h-136 flex-col items-center overflow-hidden px-5 text-center short:min-h-96">
-          <Shell />
+        <div className="relative bg-black">
+        {/* Where the hero would be if it scrolled away: the shell only turns while this can be seen. */}
+        <div id="hero-span" aria-hidden className="absolute inset-x-0 top-0 h-svh" />
+        <section data-section="main" className="hero relative isolate flex h-svh min-h-136 flex-col items-center overflow-hidden px-5 text-center short:min-h-96">
+          <Shell watch="#hero-span" className="inset-0" />
+          <Ripple />
           {/* The menu bar, on either side of the notch. */}
           <div className="absolute inset-x-0 top-0 flex h-[34px] items-center justify-between px-4 text-[0.8rem] font-medium tracking-[-0.01em] max-[22rem]:hidden sm:px-5">
-            <span className="flex gap-5">
+            <span className="intro-side flex gap-5" style={{ "--side": "-2.5rem" } as React.CSSProperties}>
               <span className="font-bold">{site.name}</span>
               <a href={site.portfolio} className="hidden hover:underline md:inline">By Francis Oliver</a>
             </span>
-            <Clock />
+            <span className="intro-side" style={{ "--side": "2.5rem" } as React.CSSProperties}>
+              <Clock />
+            </span>
           </div>
 
-          <h1 className="intro-drop mt-[clamp(4.75rem,11.5svh,8rem)] text-[clamp(4rem,min(15vw,24svh),12.5rem)] leading-[0.92] font-semibold tracking-[-0.06em] short:mt-16">
-            Glance up.
+          <h1 className="mt-[clamp(4.75rem,11.5svh,8rem)] text-[clamp(4rem,min(15vw,24svh),12.5rem)] leading-[0.92] font-semibold tracking-[-0.06em] short:mt-16">
+            <Burst>Glance up.</Burst>
           </h1>
           <p className="intro-drop mt-[clamp(0.75rem,2svh,1.5rem)] max-w-[27rem] text-[1.05rem] leading-snug tracking-[-0.015em] text-balance md:text-xl md:leading-snug" style={{ "--i": 1 } as React.CSSProperties}>
             {site.name} keeps the song you&apos;re playing at the top edge of your screen. Point at it, and it opens.
@@ -84,54 +84,31 @@ export default function Home() {
           </div>
         </section>
 
-        <section data-section="main" className="page-x py-[clamp(6rem,20vh,13rem)]">
-          <p className="max-w-[24em] text-[clamp(1.6rem,3.6vw,3.25rem)] leading-[1.14] font-semibold tracking-[-0.035em]">
-            {STATEMENT.split(" ").map((word, i) => (
-              <span key={i} className="word">{word} </span>
+        <section data-section="main" data-tone="dark" className="sheet tone-deep page-x py-[clamp(9rem,32svh,18rem)] lg:pb-[calc(clamp(9rem,32svh,18rem)+3.5rem)]">
+          <p className="text-[clamp(2.1rem,5.8vw,5.3rem)] leading-[1.08] font-bold tracking-[-0.045em]">
+            {LYRICS.map((line) => (
+              <span key={line} className="lyric block py-[0.16em]">{line} </span>
             ))}
           </p>
         </section>
+        </div>
 
-        <section id="how" data-section="how" aria-labelledby="how-title" className="page-x scroll-mt-20 pb-[clamp(5rem,16vh,11rem)]">
+        <section id="how" data-section="how" aria-labelledby="how-title" className="sheet tone-light page-x -mt-9 pt-[clamp(5rem,14vh,9rem)] pb-[clamp(8rem,20vh,14rem)] lg:-mt-14">
           <SectionTitle id="how-title" title="What it does" note="Pick one and watch the top of the page." />
           <States />
-          <ul className="mt-[clamp(3rem,9vh,6.5rem)] grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
-            {DETAILS.map(([name, text]) => (
-              <li key={name}>
-                <div className="fade max-w-sm">
-                  <h3 className="text-lg font-semibold tracking-[-0.02em]">{name}</h3>
-                  <p className="note mt-1 text-muted-foreground">{text}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div className="mt-[clamp(4rem,12vh,8rem)]">
+            <Scenes />
+          </div>
         </section>
 
-        <section id="systems" data-section="systems" aria-labelledby="systems-title" className="page-x scroll-mt-20 pb-[clamp(5rem,16vh,11rem)]">
+        <section id="systems" data-section="systems" aria-labelledby="systems-title" className="sheet tone-vivid page-x pt-[clamp(5rem,14vh,9rem)] pb-[clamp(8rem,20vh,14rem)]">
           <SectionTitle id="systems-title" title="Mac or Windows" />
-          <table className="w-full table-fixed text-left note">
-            <thead>
-              <tr className="border-b border-black/15 align-baseline">
-                <th className="w-[28%] py-4 lg:w-1/3"><span className="sr-only">Difference</span></th>
-                <th scope="col" className="py-4 pr-4 text-[clamp(1.25rem,2.6vw,2rem)] font-semibold tracking-[-0.03em]">macOS</th>
-                <th scope="col" className="py-4 text-[clamp(1.25rem,2.6vw,2rem)] font-semibold tracking-[-0.03em]">Windows</th>
-              </tr>
-            </thead>
-            <tbody>
-              {COMPARISON.map(([what, mac, windows]) => (
-                <tr key={what} className="border-b border-black/15 align-baseline">
-                  <th scope="row" className="py-4 pr-4 font-normal text-muted-foreground">{what}</th>
-                  <td className="py-4 pr-4 lg:pr-16">{mac}</td>
-                  <td className="py-4 lg:pr-16">{windows}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <Systems />
         </section>
 
-        <section id="questions" data-section="questions" aria-labelledby="questions-title" className="page-x scroll-mt-20 pb-[clamp(6rem,20vh,13rem)]">
+        <section id="questions" data-section="questions" aria-labelledby="questions-title" className="sheet tone-light page-x pt-[clamp(5rem,14vh,9rem)] pb-[clamp(9rem,24vh,16rem)]">
           <SectionTitle id="questions-title" title="Questions" />
-          <Accordion type="single" collapsible className="rounded-[1.75rem] bg-muted px-5 sm:px-7">
+          <Accordion type="single" collapsible className="rounded-[1.75rem] bg-white px-5 sm:px-7">
             {QUESTIONS.map(([question, answer]) => (
               <AccordionItem key={question} value={question} className="not-last:border-b not-last:border-black/10">
                 <AccordionTrigger className="cursor-pointer items-center py-5 text-[clamp(1.1rem,1.9vw,1.5rem)] leading-tight font-medium tracking-[-0.025em] hover:no-underline">
@@ -145,19 +122,24 @@ export default function Home() {
           </Accordion>
         </section>
 
-        <section id="download" data-section="download" data-tone="dark" aria-labelledby="download-title" className="page-x bg-black pt-[clamp(6rem,16vh,10rem)] text-white">
-          <h2 id="download-title" className="title pb-[clamp(2rem,6vh,4rem)]">
-            <Rise>{released ? `Get ${site.name}` : "Almost ready"}</Rise>
-          </h2>
-          <Downloads />
-        </section>
+        <div className="sheet tone-night isolate">
+          <section id="download" data-section="download" data-tone="dark" aria-labelledby="download-title" className="page-x pt-[clamp(6rem,16vh,10rem)]">
+            <h2 id="download-title" className="title pb-[clamp(2rem,6vh,4rem)]">
+              <Rise>{released ? `Get ${site.name}` : "Almost ready"}</Rise>
+            </h2>
+            <Downloads />
+          </section>
+          <footer data-section="download" data-tone="dark" className="page-x note flex flex-wrap items-center justify-between gap-x-8 gap-y-2 pt-8 pb-(--night) text-white/70">
+            <UnderlinedLink href={site.portfolio}>Made by Francis Oliver</UnderlinedLink>
+            <UnderlinedLink href={`mailto:${site.email}`}>{site.email}</UnderlinedLink>
+            <UnderlinedLink href="#main">Back to top</UnderlinedLink>
+          </footer>
+          {/* The shell again, at night. */}
+          <Shell night className="inset-x-0 bottom-0 h-(--night)" />
+          {/* The navigation folds up where this is seen. */}
+          <div data-end aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-20" />
+        </div>
       </main>
-
-      <footer data-section="download" data-tone="dark" className="page-x note flex flex-wrap items-center justify-between gap-x-8 gap-y-2 bg-black pt-8 pb-32 text-white/60">
-        <UnderlinedLink href={site.portfolio}>Made by Francis Oliver</UnderlinedLink>
-        <UnderlinedLink href={`mailto:${site.email}`}>{site.email}</UnderlinedLink>
-        <UnderlinedLink href="#main">Back to top</UnderlinedLink>
-      </footer>
     </>
   );
 }

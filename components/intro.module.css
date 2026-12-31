@@ -1,0 +1,183 @@
+/* All times hang on two values in globals.css: --intro, when the black starts to draw up, and
+   --landed, when it has become the island. Only transforms, opacity and one clip-path move. */
+.black {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background: #000;
+  pointer-events: none;
+  animation: to-notch 0.95s cubic-bezier(0.87, 0, 0.13, 1) var(--intro) both;
+}
+@keyframes to-notch {
+  from {
+    clip-path: inset(0 0 0 0 round 0 0 0 0);
+  }
+  99% {
+    visibility: visible;
+  }
+  to {
+    clip-path: inset(0 calc(50% - var(--notch) / 2) calc(100% - 34px) calc(50% - var(--notch) / 2) round 0 0 14px 14px);
+    visibility: hidden;
+  }
+}
+.glow {
+  position: absolute;
+  top: calc(50% - 23rem);
+  left: calc(50% - 23rem);
+  width: 46rem;
+  height: 46rem;
+  background: radial-gradient(closest-side, var(--song-to), transparent);
+  animation: glow 1.5s ease-out both;
+}
+@keyframes glow {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  50% {
+    opacity: 0.55;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.2);
+  }
+}
+
+/* Lies exactly on the small cover of the island, and starts large in the middle of the screen. */
+.flight {
+  --size: 176px;
+  position: fixed;
+  top: 6px;
+  left: calc(50% - var(--notch) / 2 + 6px);
+  z-index: 61;
+  width: var(--size);
+  height: var(--size);
+  pointer-events: none;
+  transform-origin: 0 0;
+  animation: fly var(--landed) both;
+}
+/* 48.6% of the way is --intro. At the end the real cover takes over, and gulps. */
+@keyframes fly {
+  0% {
+    opacity: 0;
+    transform: translate(calc(var(--notch) / 2 - 6px), calc(50svh - 6px)) scale(0);
+    animation-timing-function: cubic-bezier(0.2, 1.25, 0.35, 1);
+  }
+  12% {
+    opacity: 1;
+  }
+  39% {
+    transform: translate(calc(var(--notch) / 2 - 6px - 88px), calc(50svh - 6px - 88px)) scale(1);
+    animation-timing-function: ease-in-out;
+  }
+  /* A breath before it jumps. */
+  51% {
+    transform: translate(calc(var(--notch) / 2 - 6px - 82px), calc(50svh - 6px - 70px)) scale(0.93);
+    animation-timing-function: cubic-bezier(0.8, 0, 0.13, 1);
+  }
+  99.9% {
+    visibility: visible;
+  }
+  100% {
+    transform: translate(0, 0) scale(0.125);
+    visibility: hidden;
+  }
+}
+/* A record on the way up, a cover on arrival. */
+.record {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 36.4%;
+  animation: spin var(--landed) cubic-bezier(0.3, 0.1, 0.25, 1) both;
+}
+@keyframes spin {
+  0%,
+  72% {
+    border-radius: 50%;
+  }
+  from {
+    transform: rotate(-2turn);
+  }
+}
+.grooves {
+  position: absolute;
+  inset: 0;
+  background:
+    conic-gradient(from 20deg, transparent 0 8%, rgb(255 255 255 / 0.4) 13%, transparent 19% 58%, rgb(255 255 255 / 0.3) 63%, transparent 70%),
+    repeating-radial-gradient(circle, transparent 0 3px, rgb(0 0 0 / 0.17) 3.5px 4.5px);
+  -webkit-mask: radial-gradient(circle, transparent 29%, #000 30%);
+  mask: radial-gradient(circle, transparent 29%, #000 30%);
+  opacity: 0;
+  animation: grooves var(--landed) both;
+}
+@keyframes grooves {
+  0%,
+  70% {
+    opacity: 1;
+  }
+}
+
+.ripples {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ripples i {
+  position: absolute;
+  top: calc(17px - 75vmax);
+  left: calc(50% - 75vmax);
+  width: 150vmax;
+  height: 150vmax;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, transparent 72%, rgb(255 255 255 / 0.75) 88%, transparent);
+  opacity: 0;
+  animation: ripple 1.5s calc(var(--landed) - 0.08s) cubic-bezier(0.16, 0.7, 0.4, 1) backwards;
+}
+.ripples i:last-child {
+  animation-delay: calc(var(--landed) + 0.1s);
+}
+@keyframes ripple {
+  from {
+    opacity: 1;
+    transform: scale(0.02);
+  }
+}
+
+.burst,
+.burst i {
+  font-style: normal;
+}
+.word {
+  white-space: pre;
+}
+.burst i {
+  display: inline-block;
+  animation: burst 1.1s cubic-bezier(0.16, 1.18, 0.3, 1) backwards;
+  /* The middle first, as it has the shortest way. */
+  animation-delay: calc(var(--landed) - 0.22s + max(var(--from), -1 * var(--from)) * 0.028s);
+}
+@keyframes burst {
+  0% {
+    opacity: 0;
+    transform: translate(calc(var(--from) * 0.46em), -1.05em) scale(0.16) rotate(calc(var(--from) * 9deg));
+  }
+  25% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .black,
+  .flight,
+  .ripples {
+    display: none;
+  }
+  .burst i {
+    animation: none;
+  }
+}

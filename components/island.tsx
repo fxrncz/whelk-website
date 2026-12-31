@@ -6,6 +6,7 @@ import { nowPlaying } from "@/lib/island/now-playing";
 import { islandRequest } from "@/lib/island/request";
 import { Morph, outline } from "@/lib/island/morph";
 import { OPEN_WIDTH, shapesFor, STAGE } from "@/lib/island/shape";
+import { coverOf, TRACKS } from "@/lib/island/tracks";
 import styles from "./island.module.css";
 
 /*
@@ -13,19 +14,14 @@ import styles from "./island.module.css";
  * demo player standing in for the real one. It hangs from the top of the window, as it does on a desktop.
  */
 
-/** Invented songs, so that no real artist's work is used. */
-const TRACKS = [
-  { title: "Wet Cement", artist: "The Stairwells", ms: 187_000, from: "#ff7a45", to: "#c2255c", accent: "#ff9c73" },
-  { title: "Slow Ferry", artist: "Paper Harbour", ms: 214_000, from: "#2f9e8f", to: "#1b4f8f", accent: "#6fdccb" },
-  { title: "Last Jeep Home", artist: "Demo Artist", ms: 203_000, from: "#ffc53d", to: "#d4541b", accent: "#ffd166" },
-];
 const ART = 60;
 const HOVER_INTENT_MS = 140;
 const LEAVE_GRACE_MS = 280;
 const PEEK_DELAY_MS = 400;
 const PEEK_MS = 3_500;
-/** The page's own intro has to finish first. */
-const FIRST_PEEK_MS = 1_900;
+/** After the record of the intro has landed: long enough to see the closed island come to life. */
+const FIRST_PEEK_MS = 1_500;
+const GULP_MS = 130;
 /** "Previous" restarts the song after this long, as players do. */
 const RESTART_MS = 3_000;
 
@@ -54,6 +50,14 @@ const REST_BARS = {
   transform: `translate(${REST_LEFT + REST.width - REST.bars.x}px, ${REST.bars.y}px) translateX(-100%)`,
 };
 
+/** Resolves once the black of the intro has become the island, with whether that was still to come. */
+async function landing() {
+  const running = document.querySelector("[data-intro]")?.getAnimations() ?? [];
+  if (!running.some((animation) => animation.playState === "running")) return false;
+  await Promise.allSettled(running.map((animation) => animation.finished));
+  return true;
+}
+
 export function Island() {
   const surface = useRef<HTMLDivElement>(null);
   const art = useRef<HTMLButtonElement>(null);
@@ -72,7 +76,7 @@ export function Island() {
   const expanded = mode === "expanded";
 
   // `since` is when `position` was true. Every change to the player replaces the whole object.
-  const [player, setPlayer] = useState({ index: 0, playing: true, position: 42_000, since: 0 });
+  const [player, setPlayer] = useState({ index: 0, playing: true, position: 42_000, since: 0, first: true });
   const [shown, setShown] = useState(42_000);
   const track = TRACKS[player.index];
 
@@ -95,6 +99,25 @@ export function Island() {
     return () => m.stop();
   }, []);
   useEffect(() => morph.current?.to(shapes[mode]), [shapes, mode]);
+  // It gulps as the record of the intro lands in it.
+  const wanted = useRef(shapes.compact);
+  useEffect(() => {
+    wanted.current = shapes[mode];
+  }, [shapes, mode]);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    void landing().then((seen) => {
+      const { compact } = shapesFor(openWidth());
+      if (stopped || !seen || wanted.current.height !== compact.height) return;
+      morph.current?.to({ ...compact, width: compact.width + 34, height: compact.height + 13, radius: 20, art: { size: 31, x: 8, y: 8, radius: 9 } });
+      timer = setTimeout(() => morph.current?.to(wanted.current), GULP_MS);
+    });
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, []);
   useEffect(() => morph.current?.reach(near && !expanded), [near, expanded]);
 
   // ── Player ─────────────────────────────────────────────────────────────
@@ -104,7 +127,7 @@ export function Island() {
       setPlayer((p) => {
         const restart = step < 0 && positionOf(p, now) > RESTART_MS;
         const index = restart ? p.index : (p.index + step + TRACKS.length) % TRACKS.length;
-        return { ...p, index, position: 0, since: now };
+        return { ...p, index, position: 0, since: now, first: false };
       });
       setShown(0);
       morph.current?.bump();
@@ -114,9 +137,17 @@ export function Island() {
   // The page takes its colours from the song, and can ask for the next one.
   useEffect(() => {
     const { from, to, accent } = TRACKS[player.index];
-    nowPlaying.set({ from, to, accent, playing: player.playing });
+    nowPlaying.set({ index: player.index, from, to, accent, playing: player.playing });
   }, [player.index, player.playing]);
-  useEffect(() => nowPlaying.onSkip(() => skip(1)), [skip]);
+  useEffect(
+    () =>
+      nowPlaying.onPlay((index) => {
+        if (index === undefined) return skip(1);
+        setPlayer({ index, playing: true, position: 0, since: performance.now(), first: false });
+        setShown(0);
+      }),
+    [skip],
+  );
   const toggle = () => {
     const now = performance.now();
     setPlayer((p) => ({ ...p, playing: !p.playing, position: positionOf(p, now), since: now }));
@@ -155,14 +186,21 @@ export function Island() {
   // A new song is announced, unless the island is already open.
   const announced = useRef(false);
   useEffect(() => {
-    const begin = setTimeout(
-      () => {
+    let begin: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const announce = (delay: number) => {
+      if (stopped) return;
+      begin = setTimeout(() => {
         announced.current = true;
         setPeeking(true);
-      },
-      announced.current ? PEEK_DELAY_MS : FIRST_PEEK_MS,
-    );
-    return () => clearTimeout(begin);
+      }, delay);
+    };
+    if (announced.current) announce(PEEK_DELAY_MS);
+    else void landing().then(() => announce(FIRST_PEEK_MS));
+    return () => {
+      stopped = true;
+      clearTimeout(begin);
+    };
   }, [player.index]);
   useEffect(() => {
     if (!peeking) return;
@@ -246,7 +284,7 @@ export function Island() {
           <span
             key={player.index}
             className={cn(styles.cover, !player.playing && styles.paused)}
-            style={{ background: `radial-gradient(circle, #ffffff40 0 28%, transparent 29%), linear-gradient(135deg, ${track.from}, ${track.to})` }}
+            style={{ background: coverOf(track) }}
           />
         </button>
 
@@ -255,11 +293,11 @@ export function Island() {
         </div>
 
         <p className={cn(styles.view, styles.compact, mode === "compact" && styles.on)} style={{ width: shapes.compact.width }} aria-hidden>
-          <span key={player.index} className={styles.swap}>{track.title}</span>
+          <span key={player.index} className={cn(styles.swap, player.first && styles.first)}><Roll>{track.title}</Roll></span>
         </p>
         <p className={cn(styles.view, styles.peek, mode === "peek" && styles.on)} style={{ width: shapes.peek.width }} aria-hidden>
-          <b>{track.title}</b>
-          <span>{track.artist}</span>
+          <b><Roll>{track.title}</Roll></b>
+          <span><Roll after={track.title.length / 2}>{track.artist}</Roll></span>
         </p>
 
         <div className={cn(styles.view, styles.full, expanded && styles.on)} style={{ width: shapes.expanded.width }} inert={!expanded}>
@@ -305,6 +343,15 @@ export function Island() {
       </div>
     </aside>
   );
+}
+
+/** Text whose letters roll in one after the other. Only for text that is hidden from screen readers. */
+function Roll({ children, after = 0 }: { children: string; after?: number }) {
+  return Array.from(children, (letter, i) => (
+    <i key={i} className={styles.letter} style={{ "--i": i + after } as React.CSSProperties}>
+      {letter}
+    </i>
+  ));
 }
 
 function Triangles({ className }: { className?: string }) {

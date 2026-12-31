@@ -9,7 +9,7 @@ import { nowPlaying } from "@/lib/island/now-playing";
 export function NextSong() {
   return (
     <Button
-      onClick={() => nowPlaying.skip()}
+      onClick={() => nowPlaying.play()}
       className="glass-button h-12 cursor-pointer rounded-full bg-white/40 px-6 text-[0.95rem] font-medium text-black hover:bg-white/60"
     >
       <SkipForward aria-hidden className="size-4 fill-current" />
