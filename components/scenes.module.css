@@ -2,8 +2,6 @@
    opacity and clip-path move. */
 .grid {
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --cover: radial-gradient(circle, #ffffff40 0 28%, transparent 29%),
-    linear-gradient(135deg, var(--song-from), var(--song-to));
   display: grid;
   gap: 1rem;
 }
@@ -35,8 +33,36 @@
   opacity: 0.78;
 }
 .cover {
+  position: relative;
   display: block;
-  background: var(--cover);
+  overflow: hidden;
+}
+/* The new cover fades in on top; the one before stays until it is covered. */
+.cover > i {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(1.25);
+  transition:
+    opacity 0s 650ms,
+    transform 0s 650ms;
+}
+.cover > i[data-current] {
+  z-index: 1;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 600ms,
+    transform 900ms var(--ease);
+}
+.names {
+  animation: names 600ms var(--ease);
+}
+@keyframes names {
+  from {
+    opacity: 0;
+    transform: translateY(0.6rem);
+  }
 }
 .stage {
   position: relative;
@@ -266,6 +292,7 @@
   padding: 1.5rem;
 }
 .covers button {
+  position: relative;
   width: clamp(4.5rem, 9vw, 7rem);
   aspect-ratio: 1;
   cursor: pointer;
@@ -273,7 +300,28 @@
   box-shadow:
     0 0 0 3px transparent,
     0 10px 24px rgb(0 0 0 / 0.2);
-  transition: transform 500ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  transition:
+    transform 500ms cubic-bezier(0.3, 1.6, 0.5, 1),
+    border-radius 500ms;
+}
+/* What plays turns like a record. */
+.covers span {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.covers button[aria-pressed="true"] {
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .covers button[aria-pressed="true"] span {
+    animation: turn 5s linear infinite;
+  }
+}
+@keyframes turn {
+  to {
+    transform: rotate(1turn);
+  }
 }
 .covers button:hover {
   transform: translateY(-0.4rem) rotate(-3deg);
@@ -281,7 +329,7 @@
 .covers button:active {
   transform: scale(0.92);
 }
-.covers button[aria-pressed="true"] {
+.covers button[data-current] {
   transform: scale(1.12);
   box-shadow:
     0 0 0 3px #fff,
@@ -305,40 +353,55 @@
     transform 750ms 350ms var(--ease),
     opacity 200ms 350ms;
 }
-.window > span {
+.window > span:first-child {
   display: flex;
   gap: 0.35rem;
 }
-.window > span i {
+.window > span:first-child i {
   width: 0.65rem;
   height: 0.65rem;
   border-radius: 50%;
   background: #ff5f57;
 }
-.window > span i:nth-child(2) {
+.window > span:first-child i:nth-child(2) {
   background: #febc2e;
 }
-.window > span i:nth-child(3) {
+.window > span:first-child i:nth-child(3) {
   background: #28c840;
 }
 .window .cover {
+  display: block;
   height: 100%;
   margin-top: 0.8rem;
   border-radius: 0.6rem 0.6rem 0 0;
+}
+/* The picture drifts a little, as long as it can be seen. */
+.jump[data-on] .window .cover > i[data-current] {
+  animation: drift 9s 1.2s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to {
+    transform: scale(1.14) translate(-2.5%, 3%);
+  }
 }
 .go {
   position: absolute;
   bottom: 1.6rem;
   left: 1.75rem;
-  display: grid;
   width: 5rem;
   height: 5rem;
-  place-items: center;
   border-radius: 1.15rem;
   color: #fff;
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
 }
+.go .cover {
+  height: 100%;
+  border-radius: inherit;
+}
 .go svg {
+  position: absolute;
+  inset: 1.5rem;
+  z-index: 2;
   width: 2rem;
   height: 2rem;
 }

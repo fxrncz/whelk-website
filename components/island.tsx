@@ -6,12 +6,13 @@ import { nowPlaying } from "@/lib/island/now-playing";
 import { islandRequest } from "@/lib/island/request";
 import { Morph, outline } from "@/lib/island/morph";
 import { OPEN_WIDTH, shapesFor, STAGE } from "@/lib/island/shape";
-import { coverOf, TRACKS } from "@/lib/island/tracks";
+import { BANDS, sound } from "@/lib/island/sound";
+import { coverOf, PREVIEW_MS, TRACKS } from "@/lib/island/tracks";
 import styles from "./island.module.css";
 
 /*
  * The app itself, rebuilt for the page: same shapes, springs and delays as dynamic-island, with a
- * demo player standing in for the real one. It hangs from the top of the window, as it does on a desktop.
+ * player of its own instead of Spotify. It hangs from the top of the window, as it does on a desktop.
  */
 
 const ART = 60;
@@ -75,16 +76,16 @@ export function Island() {
   const mode = held ? "expanded" : (requested ?? (peeking ? "peek" : "compact"));
   const expanded = mode === "expanded";
 
-  // `since` is when `position` was true. Every change to the player replaces the whole object.
-  const [player, setPlayer] = useState({ index: 0, playing: true, position: 42_000, since: 0, first: true });
-  const [shown, setShown] = useState(42_000);
-  const track = TRACKS[player.index];
-
-  const positionOf = useCallback(
-    (p: typeof player, now: number) =>
-      Math.min(TRACKS[p.index].ms, p.position + (p.playing && p.since ? now - p.since : 0)),
-    [],
-  );
+  const [{ index, playing, started, first, failed }, setPlayer] = useState({
+    index: 0,
+    playing: false,
+    /** Whether anything has been played yet, and whether this is still the song of the intro. */
+    started: false,
+    first: true,
+    failed: false,
+  });
+  const [shown, setShown] = useState({ position: 0, length: PREVIEW_MS });
+  const track = TRACKS[index];
 
   // ── Shape ──────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -121,66 +122,68 @@ export function Island() {
   useEffect(() => morph.current?.reach(near && !expanded), [near, expanded]);
 
   // ── Player ─────────────────────────────────────────────────────────────
+  // Each of these begins with a click, tap or key press: browsers allow no sound without one.
+  const start = useCallback((next: number, from?: number) => {
+    sound.play(TRACKS[next].preview, from);
+    setPlayer((p) => ({ index: next, playing: true, started: true, first: p.first && next === p.index, failed: false }));
+    if (from !== undefined) setShown((s) => ({ ...s, position: from }));
+  }, []);
   const skip = useCallback(
     (step: 1 | -1) => {
-      const now = performance.now();
-      setPlayer((p) => {
-        const restart = step < 0 && positionOf(p, now) > RESTART_MS;
-        const index = restart ? p.index : (p.index + step + TRACKS.length) % TRACKS.length;
-        return { ...p, index, position: 0, since: now, first: false };
-      });
-      setShown(0);
+      const { index } = nowPlaying.get();
+      const restart = step < 0 && sound.position() > RESTART_MS;
+      start(restart ? index : (index + step + TRACKS.length) % TRACKS.length, 0);
       morph.current?.bump();
     },
-    [positionOf],
+    [start],
   );
-  // The page takes its colours from the song, and can ask for the next one.
-  useEffect(() => {
-    const { from, to, accent } = TRACKS[player.index];
-    nowPlaying.set({ index: player.index, from, to, accent, playing: player.playing });
-  }, [player.index, player.playing]);
+  const toggle = () => (playing ? sound.pause() : start(index));
+  const seek = (position: number) => {
+    sound.seek(position);
+    setShown((s) => ({ ...s, position }));
+  };
+
+  // The player follows the sound, which can also be stopped by a headset, a call or a bad connection.
   useEffect(
     () =>
-      nowPlaying.onPlay((index) => {
-        if (index === undefined) return skip(1);
-        setPlayer({ index, playing: true, position: 0, since: performance.now(), first: false });
-        setShown(0);
+      sound.subscribe((change) => {
+        if (change === "ended") skip(1);
+        else setPlayer((p) => ({ ...p, playing: change === "playing", failed: change === "failed" }));
       }),
     [skip],
   );
-  const toggle = () => {
-    const now = performance.now();
-    setPlayer((p) => ({ ...p, playing: !p.playing, position: positionOf(p, now), since: now }));
-  };
-  const seek = (position: number) => {
-    const since = performance.now();
-    setPlayer((p) => ({ ...p, position, since }));
-    setShown(position);
-  };
-
-  // The song started when the page did.
+  // The page takes its colours from the song, and can ask for one.
+  useEffect(() => nowPlaying.set({ index, playing, started }), [index, playing, started]);
+  useEffect(
+    () =>
+      nowPlaying.onPlay((wanted) => {
+        const now = nowPlaying.get();
+        if (wanted === undefined) return now.playing ? skip(1) : start(now.index);
+        if (wanted !== now.index) start(wanted, 0);
+        else if (now.playing) sound.pause();
+        else start(wanted);
+      }),
+    [skip, start],
+  );
+  // The system's own controls, and with them Whelk, if the visitor has it.
   useEffect(() => {
-    const id = setTimeout(() => setPlayer((p) => ({ ...p, since: performance.now() })));
-    return () => clearTimeout(id);
-  }, []);
-  // On to the next one when it ends.
-  useEffect(() => {
-    if (!player.playing || !player.since) return;
-    const left = TRACKS[player.index].ms - positionOf(player, performance.now());
-    const id = setTimeout(() => skip(1), left);
-    return () => clearTimeout(id);
-  }, [player, positionOf, skip]);
+    if (!started || !("mediaSession" in navigator)) return;
+    const { title, artist, cover } = TRACKS[index];
+    navigator.mediaSession.metadata = new MediaMetadata({ title, artist, artwork: [{ src: cover, sizes: "400x400" }] });
+    navigator.mediaSession.setActionHandler("previoustrack", () => skip(-1));
+    navigator.mediaSession.setActionHandler("nexttrack", () => skip(1));
+  }, [started, index, skip]);
   // The clock only runs while it can be seen.
   useEffect(() => {
     if (!expanded) return;
-    const update = () => setShown(positionOf(player, performance.now()));
-    const first = setTimeout(update);
-    const id = player.playing ? setInterval(update, 500) : undefined;
+    const update = () => setShown({ position: sound.position(), length: sound.duration() });
+    const soon = setTimeout(update);
+    const id = playing ? setInterval(update, 250) : undefined;
     return () => {
-      clearTimeout(first);
+      clearTimeout(soon);
       clearInterval(id);
     };
-  }, [expanded, player, positionOf]);
+  }, [expanded, playing, index]);
 
   // ── States ─────────────────────────────────────────────────────────────
   // A new song is announced, unless the island is already open.
@@ -201,12 +204,12 @@ export function Island() {
       stopped = true;
       clearTimeout(begin);
     };
-  }, [player.index]);
+  }, [index]);
   useEffect(() => {
     if (!peeking) return;
     const id = setTimeout(() => setPeeking(false), PEEK_MS);
     return () => clearTimeout(id);
-  }, [peeking, player.index]);
+  }, [peeking, index]);
 
   const hold = (next: boolean, delay = 0) => {
     clearTimeout(hoverTimer.current);
@@ -271,7 +274,7 @@ export function Island() {
           type="button"
           className={styles.art}
           style={REST_ART}
-          aria-label="Demo player"
+          aria-label="Player"
           aria-expanded={expanded}
           onClick={(e) => {
             // From the keyboard it toggles; a click only opens, because hovering has usually done so already.
@@ -282,18 +285,18 @@ export function Island() {
           }}
         >
           <span
-            key={player.index}
-            className={cn(styles.cover, !player.playing && styles.paused)}
+            key={index}
+            className={cn(styles.cover, started && !playing && styles.paused)}
             style={{ background: coverOf(track) }}
           />
         </button>
 
         <div ref={bars} className={styles.bars} style={REST_BARS} aria-hidden>
-          <Equalizer active={player.playing} />
+          <Equalizer />
         </div>
 
         <p className={cn(styles.view, styles.compact, mode === "compact" && styles.on)} style={{ width: shapes.compact.width }} aria-hidden>
-          <span key={player.index} className={cn(styles.swap, player.first && styles.first)}><Roll>{track.title}</Roll></span>
+          <span key={index} className={cn(styles.swap, first && styles.first)}><Roll>{track.title}</Roll></span>
         </p>
         <p className={cn(styles.view, styles.peek, mode === "peek" && styles.on)} style={{ width: shapes.peek.width }} aria-hidden>
           <b><Roll>{track.title}</Roll></b>
@@ -301,8 +304,19 @@ export function Island() {
         </p>
 
         <div className={cn(styles.view, styles.full, expanded && styles.on)} style={{ width: shapes.expanded.width }} inert={!expanded}>
-          <span className={styles.source}>Demo player</span>
-          <div className={styles.text} key={player.index}>
+          <p className={styles.source}>
+            {failed ? (
+              <span role="status">That didn&apos;t load. Press play to try again.</span>
+            ) : (
+              <>
+                Preview.{" "}
+                <a href={track.store.url} target="_blank" rel="noopener">
+                  Full song on {track.store.name}
+                </a>
+              </>
+            )}
+          </p>
+          <div className={styles.text} key={index}>
             <b>{track.title}</b>
             <span>{track.artist}</span>
           </div>
@@ -310,8 +324,8 @@ export function Island() {
             <button type="button" aria-label="Previous" onClick={() => skip(-1)}>
               <Triangles className="rotate-180" />
             </button>
-            <button type="button" aria-label={player.playing ? "Pause" : "Play"} onClick={toggle}>
-              <span className={cn(styles.toggle, player.playing && styles.playing)}>
+            <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={toggle}>
+              <span className={cn(styles.toggle, playing && styles.playing)}>
                 <i />
                 <i />
               </span>
@@ -321,23 +335,23 @@ export function Island() {
             </button>
           </div>
           <div className={styles.timeline}>
-            <time>{clock(shown)}</time>
+            <time>{clock(shown.position)}</time>
             <div className={styles.bar}>
               <div className={styles.rail}>
-                <div style={{ transform: `scaleX(${shown / track.ms})` }} />
+                <div style={{ transform: `scaleX(${Math.min(1, shown.position / shown.length)})` }} />
               </div>
               <input
                 type="range"
                 aria-label="Position"
-                aria-valuetext={`${clock(shown)} of ${clock(track.ms)}`}
+                aria-valuetext={`${clock(shown.position)} of ${clock(shown.length)}`}
                 min={0}
-                max={track.ms}
+                max={shown.length}
                 step={1000}
-                value={Math.min(shown, track.ms)}
+                value={Math.min(shown.position, shown.length)}
                 onChange={(e) => seek(e.currentTarget.valueAsNumber)}
               />
             </div>
-            <time>{clock(track.ms)}</time>
+            <time>{clock(shown.length)}</time>
           </div>
         </div>
       </div>
@@ -362,32 +376,26 @@ function Triangles({ className }: { className?: string }) {
   );
 }
 
-const SPEEDS = [0.9, 1.35, 1.1, 1.6];
+const BARS = 4;
 
-/** Stepped by a timer, as in the app: a looping CSS animation would keep the GPU busy all the time. */
-function Equalizer({ active }: { active: boolean }) {
+/** What is heard, from low to high. */
+function Equalizer() {
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!active || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const items = Array.from(root.current?.children ?? []) as HTMLElement[];
-    let step = 0;
-    const id = setInterval(() => {
-      if (document.hidden) return;
-      step++;
+    const each = BANDS / BARS;
+    return sound.follow(({ bands }) =>
       items.forEach((bar, i) => {
-        const wave = Math.sin(step * SPEEDS[i] * 0.6) * Math.sin(step * 0.23 + i * 1.7);
-        bar.style.transform = `scaleY(${(0.6 + 0.4 * wave).toFixed(2)})`;
-      });
-    }, 100);
-    return () => {
-      clearInterval(id);
-      items.forEach((bar) => (bar.style.transform = ""));
-    };
-  }, [active]);
+        const level = bands.subarray(i * each, (i + 1) * each).reduce((sum, band) => sum + band / each, 0);
+        bar.style.transform = level ? `scaleY(${(0.25 + 0.75 * level).toFixed(3)})` : "";
+      }),
+    );
+  }, []);
   return (
     <div ref={root} className={styles.equalizer}>
-      {SPEEDS.map((speed) => (
-        <i key={speed} />
+      {Array.from({ length: BARS }, (_, i) => (
+        <i key={i} />
       ))}
     </div>
   );

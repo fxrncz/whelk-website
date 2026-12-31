@@ -27,7 +27,7 @@
   left: calc(50% - 23rem);
   width: 46rem;
   height: 46rem;
-  background: radial-gradient(closest-side, var(--song-to), transparent);
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--song-from) 75%, black), transparent);
   animation: glow 1.5s ease-out both;
 }
 @keyframes glow {
@@ -155,8 +155,10 @@
 .word {
   white-space: pre;
 }
+/* While music plays, each letter follows a part of it; see hero.tsx. */
 .burst i {
   display: inline-block;
+  transform-origin: 50% 85%;
   animation: burst 1.1s cubic-bezier(0.16, 1.18, 0.3, 1) backwards;
   /* The middle first, as it has the shortest way. */
   animation-delay: calc(var(--landed) - 0.22s + max(var(--from), -1 * var(--from)) * 0.028s);

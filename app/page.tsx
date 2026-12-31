@@ -1,7 +1,7 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Downloads } from "@/components/downloads";
 import { GlassNav } from "@/components/glass-nav";
-import { Clock, NextSong } from "@/components/hero";
+import { Clock, Dance, PlayButton } from "@/components/hero";
 import { Burst, Intro, Ripple } from "@/components/intro";
 import { Island } from "@/components/island";
 import { ScrollMotion } from "@/components/scroll-motion";
@@ -73,11 +73,12 @@ export default function Home() {
           <h1 className="mt-[clamp(4.75rem,11.5svh,8rem)] text-[clamp(4rem,min(15vw,24svh),12.5rem)] leading-[0.92] font-semibold tracking-[-0.06em] short:mt-16">
             <Burst>Glance up.</Burst>
           </h1>
+          <Dance />
           <p className="intro-drop mt-[clamp(0.75rem,2svh,1.5rem)] max-w-[27rem] text-[1.05rem] leading-snug tracking-[-0.015em] text-balance md:text-xl md:leading-snug" style={{ "--i": 1 } as React.CSSProperties}>
             {site.name} keeps the song you&apos;re playing at the top edge of your screen. Point at it, and it opens.
           </p>
           <div data-horizon className="intro-drop mt-[clamp(0.75rem,2.6svh,1.75rem)] flex flex-col items-center gap-x-5 gap-y-3 sm:flex-row" style={{ "--i": 2 } as React.CSSProperties}>
-            <NextSong />
+            <PlayButton />
             <p className="text-sm tracking-[-0.01em] short:max-sm:hidden">
               {released ? "For macOS and Windows" : "Coming to macOS and Windows"}
             </p>

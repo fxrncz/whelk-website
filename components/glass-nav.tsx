@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowDownToLine, CircleQuestionMark, Laptop, PanelTop, Shell } from "lucide-react";
+import { ArrowDownToLine, CircleQuestionMark, Laptop, PanelTop } from "lucide-react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { WhelkIcon } from "@/components/whelk-icon";
 import styles from "./glass-nav.module.css";
 
 const ITEMS = [
-  { id: "main", name: "Whelk", Icon: Shell },
+  { id: "main", name: "Whelk", Icon: WhelkIcon },
   { id: "how", name: "Features", Icon: PanelTop },
   { id: "systems", name: "Systems", Icon: Laptop },
   { id: "questions", name: "Questions", Icon: CircleQuestionMark },
@@ -183,7 +184,7 @@ export function GlassNav() {
       </ul>
       </div>
       <button ref={button} type="button" inert={!folded} aria-label="Open the navigation" onClick={() => setOpened(true)}>
-        <Shell aria-hidden strokeWidth={1.9} />
+        <WhelkIcon aria-hidden strokeWidth={1.9} />
       </button>
     </nav>
   );

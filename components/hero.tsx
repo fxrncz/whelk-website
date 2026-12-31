@@ -1,21 +1,55 @@
 "use client";
 
-import { SkipForward } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Play, SkipForward } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { nowPlaying } from "@/lib/island/now-playing";
+import { sound } from "@/lib/island/sound";
+import { TRACKS } from "@/lib/island/tracks";
+import { isLite } from "@/lib/quality";
 
-/** Changes the song on the island, and with it the colours of the page. */
-export function NextSong() {
+/** Starts the music, then changes the song, and with it the colours of the page. */
+export function PlayButton() {
+  const { index, playing } = useSyncExternalStore(nowPlaying.subscribe, nowPlaying.get, nowPlaying.atStart);
+  const Icon = playing ? SkipForward : Play;
   return (
     <Button
       onClick={() => nowPlaying.play()}
       className="glass-button h-12 cursor-pointer rounded-full bg-white/40 px-6 text-[0.95rem] font-medium text-black hover:bg-white/60"
     >
-      <SkipForward aria-hidden className="size-4 fill-current" />
-      Play the next song
+      <Icon aria-hidden className="size-4 fill-current" />
+      {playing ? "Play the next song" : `Play ${TRACKS[index].title}`}
     </Button>
   );
+}
+
+/** Makes the letters of the headline dance: low notes move the first ones, high notes the last. */
+export function Dance() {
+  useEffect(() => {
+    const text = document.querySelector<HTMLElement>("[data-dance]");
+    const span = document.querySelector("#hero-span");
+    if (!text || !span || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const letters = Array.from(text.querySelectorAll("i"));
+    let visible = true;
+    let dancing = false;
+    const seen = new IntersectionObserver(([entry]) => (visible = entry.isIntersecting));
+    seen.observe(span);
+    const unfollow = sound.follow(({ bands }) => {
+      const dance = visible && !isLite() && bands.some(Boolean);
+      if (!dance && !dancing) return;
+      dancing = dance;
+      letters.forEach((letter, i) => {
+        const level = bands[i % bands.length] ** 1.5;
+        letter.style.willChange = dance ? "transform" : "";
+        letter.style.transform = dance ? `translateY(${(-0.075 * level).toFixed(4)}em) scaleY(${(1 + 0.11 * level).toFixed(4)})` : "";
+      });
+    });
+    return () => {
+      seen.disconnect();
+      unfollow();
+    };
+  }, []);
+  return null;
 }
 
 /** The visitor's own time, as in the menu bar. Empty until the page runs in their browser. */

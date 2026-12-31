@@ -1,17 +1,20 @@
 "use client";
 
-import { ArrowUpRight, Play, Shell } from "lucide-react";
+import { Play } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { nowPlaying } from "@/lib/island/now-playing";
 import { coverOf, TRACKS } from "@/lib/island/tracks";
 import { cn } from "@/lib/utils";
+import { Cover, Jump } from "@/components/jump";
+import { WhelkIcon } from "@/components/whelk-icon";
 import styles from "./scenes.module.css";
 
-const LYRICS = ["Rain on the new cement", "We wrote our names in", "By the morning it had set", "And so had we"];
+/** About themselves, as these are not the words of the song. */
+const LYRICS = ["The words show up here", "one line at a time", "while your screen is locked", "and the song goes on"];
 
 /** What it does around the edges, each acted out by a small scene. All drawn in CSS. */
 export function Scenes() {
-  const playing = useSyncExternalStore(nowPlaying.subscribe, () => nowPlaying.get()?.index ?? 0, () => 0);
+  const { index, playing } = useSyncExternalStore(nowPlaying.subscribe, nowPlaying.get, nowPlaying.atStart);
   return (
     <ul className={styles.grid}>
       <Tile className={styles.lock} name="Lyrics when you're away" text="Lock your Mac, or leave your PC for two minutes, while Spotify plays. The words follow along, when they can be found.">
@@ -19,10 +22,10 @@ export function Scenes() {
           <span className={styles.time}>9:41</span>
           <div className={styles.card}>
             <span className={styles.song}>
-              <i className={styles.cover} />
-              <span>
-                <b>{TRACKS[playing].title}</b>
-                {TRACKS[playing].artist}
+              <Cover index={index} />
+              <span key={index} className={styles.names}>
+                <b>{TRACKS[index].title}</b>
+                {TRACKS[index].artist}
               </span>
             </span>
             <div className={styles.words}>
@@ -39,36 +42,32 @@ export function Scenes() {
       <Tile className={styles.camera} name="Fits around the camera" text="On a MacBook with a notch, it widens so nothing hides behind it.">
         <div className={styles.lid} aria-hidden>
           <div className={styles.around}>
-            <i className={styles.cover} />
+            <Cover index={index} />
             <Bars />
           </div>
           <i className={styles.lens} />
         </div>
       </Tile>
 
-      <Tile className={styles.colour} name="Takes its colour from the cover" text="Here, the whole page does. Pick one.">
+      <Tile className={styles.colour} name="Takes its colour from the cover" text="Here, the whole page does. Pick one to hear it.">
         <div className={styles.covers}>
           {TRACKS.map((track, i) => (
             <button
               key={track.title}
               type="button"
-              aria-pressed={playing === i}
-              aria-label={`Play ${track.title}`}
+              aria-pressed={playing && index === i}
+              data-current={index === i || undefined}
+              aria-label={`${track.title} by ${track.artist}`}
               onClick={() => nowPlaying.play(i)}
-              style={{ background: coverOf(track) }}
-            />
+            >
+              <span style={{ background: coverOf(track) }} />
+            </button>
           ))}
         </div>
       </Tile>
 
       <Tile className={styles.jump} name="Jumps to the source" text="Click the cover or the title to bring up your player.">
-        <div className={styles.stage} aria-hidden>
-          <div className={styles.window}>
-            <span><i /><i /><i /></span>
-            <i className={styles.cover} />
-          </div>
-          <span className={cn(styles.cover, styles.go)}><ArrowUpRight /></span>
-        </div>
+        <Jump index={index} />
       </Tile>
 
       <Tile className={styles.full} name="Leaves fullscreen alone" text="It hides while a game, a video or a presentation has the whole screen.">
@@ -82,7 +81,7 @@ export function Scenes() {
 
       <Tile className={styles.menu} name="No extra window" text="Nothing in the Dock or the taskbar. Settings and Quit are behind its small icon.">
         <div className={styles.stage} aria-hidden>
-          <div className={styles.menuBar}><span><Shell /></span></div>
+          <div className={styles.menuBar}><span><WhelkIcon /></span></div>
           <div className={styles.dropdown}>
             <span>Settings…</span>
             <hr />

@@ -177,6 +177,26 @@
   line-height: 16px;
   color: #b0b0b6;
 }
+.source a {
+  position: relative;
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: #ffffff66;
+  text-underline-offset: 2px;
+}
+.source a:hover {
+  text-decoration-color: currentColor;
+}
+/* Easier to hit than it looks. */
+.source a::after {
+  content: "";
+  position: absolute;
+  inset: -9px -6px;
+}
+.source a:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
 .text {
   position: absolute;
   top: 42px;

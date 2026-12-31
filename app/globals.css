@@ -44,9 +44,9 @@
   --border: #d8d8dc;
   --radius: 1rem;
   /* The cover of the song on the island. Replaced when it changes; see lib/island/now-playing.ts. */
-  --song-from: #ff7a45;
-  --song-to: #c2255c;
-  --song-accent: #ff9c73;
+  --song-from: #f7cf2f;
+  --song-to: #45414a;
+  --song-accent: #ffe27a;
   /* The intro: the black starts to draw up, and has become the island. See intro.module.css. */
   --intro: 0.9s;
   --landed: 1.85s;

@@ -1,3 +1,4 @@
+import { preload } from "react-dom";
 import { coverOf, TRACKS } from "@/lib/island/tracks";
 import styles from "./intro.module.css";
 
@@ -7,6 +8,7 @@ import styles from "./intro.module.css";
  * paint instead of waiting for JavaScript. The island picks it up from `data-intro`.
  */
 export function Intro() {
+  preload(TRACKS[0].cover, { as: "image", fetchPriority: "high" });
   return (
     <div aria-hidden>
       <div data-intro className={styles.black}>
@@ -37,7 +39,7 @@ export function Burst({ children }: { children: string }) {
   return (
     <>
       <span className="sr-only">{children}</span>
-      <span aria-hidden className={styles.burst}>
+      <span aria-hidden data-dance className={styles.burst}>
         {children.split(" ").map((word, w, words) => {
           const before = words.slice(0, w).join(" ").length + (w ? 1 : 0);
           return (

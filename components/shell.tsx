@@ -2,6 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import { nowPlaying, type NowPlaying } from "@/lib/island/now-playing";
+import { sound } from "@/lib/island/sound";
+import { TRACKS } from "@/lib/island/tracks";
 import { AWAY_MS, drawsInSoftware, isLite, setLite } from "@/lib/quality";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +21,8 @@ uniform float uHorizon;           // where the text above ends, 0..1 from the bo
 uniform float uSpin;
 uniform vec2 uLight;
 uniform vec3 uFrom, uTo, uAccent;
+uniform float uBeat;               // 0..1, swells with the bass
+uniform vec2 uWave;                // a ring of light running outwards: how far, how bright
 uniform float uNight;             // 1: rises out of the dark instead of the light
 
 const float TAU = 6.2831853;
@@ -44,6 +48,7 @@ void main() {
   vec2 p = (px - uRes * vec2(0.5, uHorizon * 0.47)) / unit;
   vec2 q = p * unit / (uRes.y * uHorizon * 0.53);  // 1 at the horizon
   p.y *= 1.12;                                     // seen slightly from below
+  p *= 1.0 - 0.045 * uBeat;
   float up = px.y / uRes.y;
 
   float r = max(length(p), 1e-4);
@@ -74,6 +79,8 @@ void main() {
   body *= mix(0.5, 1.0, smoothstep(0.0, 0.42, h));
   body += rim * uAccent * 0.16;
   body += shine * mix(vec3(1.0), uAccent, 0.25) * 0.55;
+  float ring = (r - uWave.x) * 7.0;
+  body = mix(body, mix(uAccent, vec3(1.0), 0.45), exp(-ring * ring) * uWave.y * smoothstep(0.0, 0.5, h));
   body = mix(mix(uFrom, uAccent, 0.6), body, smoothstep(0.004, 0.022, r));
 
   // Everything above and far away dissolves into the light.
@@ -89,6 +96,8 @@ void main() {
 /** Most pixels to draw per frame. Beyond this the picture is scaled up, which its softness hides. */
 const MAX_PIXELS = 1_500_000;
 const SPEED = 0.16;
+/** Before anything has been played. */
+const IDLE_SPEED = 0.07;
 /** Until about then the black of the intro is in front. */
 const INTRO_MS = 1300;
 /** Draws at most about 60 times a second, also on 120 Hz screens. */
@@ -137,7 +146,7 @@ function start(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, program: We
   gl.bindAttribLocation(program, 0, "p");
   gl.vertexAttribPointer(gl.getAttribLocation(program, "p"), 2, gl.FLOAT, false, 0, 0);
   const at = (name: string) => gl.getUniformLocation(program, name);
-  const [uRes, uHorizon, uSpin, uLight, uFrom, uTo, uAccent] = ["uRes", "uHorizon", "uSpin", "uLight", "uFrom", "uTo", "uAccent"].map(at);
+  const [uRes, uHorizon, uSpin, uLight, uFrom, uTo, uAccent, uBeat, uWave] = ["uRes", "uHorizon", "uSpin", "uLight", "uFrom", "uTo", "uAccent", "uBeat", "uWave"].map(at);
   gl.uniform1f(at("uNight"), night ? 1 : 0);
 
   const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -153,6 +162,8 @@ function start(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, program: We
   // On arrival it is still slowing down, as if the record had just been put on.
   let speed = night || still.matches || performance.now() > 5000 ? 0 : 4.5;
   const light = { x: -0.45, y: 0.6, toX: -0.45, toY: 0.6 };
+  let pulse = 0;
+  const wave = { at: 9, light: 0 };
   let visible = true;
   let lost = false;
   let frame = 0;
@@ -163,6 +174,8 @@ function start(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, program: We
     gl.uniform1f(uHorizon, horizon);
     gl.uniform1f(uSpin, spin);
     gl.uniform2f(uLight, light.x, light.y);
+    gl.uniform1f(uBeat, pulse);
+    gl.uniform2f(uWave, wave.at, wave.light);
     gl.uniform3fv(uFrom, colors.subarray(0, 3));
     gl.uniform3fv(uTo, colors.subarray(3, 6));
     gl.uniform3fv(uAccent, colors.subarray(6, 9));
@@ -192,9 +205,15 @@ function start(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, program: We
     }
     const dt = last ? Math.min((time - last) / 1000, 0.05) : 1 / 60;
     last = time;
-    const toSpeed = now?.playing && !frozen ? SPEED : 0;
+    const toSpeed = frozen || !now ? 0 : now.playing ? SPEED : now.started ? 0 : IDLE_SPEED;
     if (time > INTRO_MS) speed += (toSpeed - speed) * (1 - Math.exp(-dt * 1.8));
     spin = (spin + speed * dt) % (Math.PI * 2);
+    const { beat } = sound.heard(time);
+    // One ring at a time, and never a flash: it only ever lights up a part of the shell.
+    if (beat > 0.9 && wave.at > 0.75) wave.at = 0;
+    wave.at = Math.min(9, wave.at + dt * 1.5);
+    wave.light = 0.6 * Math.max(0, 1 - wave.at / 1.6);
+    pulse += (beat - pulse) * (1 - Math.exp(-dt * 20));
     const blend = 1 - Math.exp(-dt * 3.2);
     let changing = 0;
     for (let i = 0; i < 9; i++) {
@@ -206,7 +225,7 @@ function start(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, program: We
     draw();
     // Paused and settled: nothing more to draw.
     const moving =
-      toSpeed > 0 || speed > 0.002 || changing > 0.003 ||
+      toSpeed > 0 || speed > 0.002 || pulse > 0.004 || wave.light > 0 || changing > 0.003 ||
       Math.abs(light.toX - light.x) + Math.abs(light.toY - light.y) > 0.004;
     frame = visible && moving ? requestAnimationFrame(tick) : 0;
   };
@@ -222,8 +241,9 @@ function start(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, program: We
   };
 
   const follow = (next: NowPlaying) => {
-    const changed = now && next.from !== now.from;
-    target.set([...rgb(next.from), ...rgb(next.to), ...rgb(next.accent)]);
+    const changed = now && next.index !== now.index;
+    const { from, to, accent } = TRACKS[next.index];
+    target.set([...rgb(from), ...rgb(to), ...rgb(accent)]);
     if (!now) {
       colors.set(target);
       canvas.style.opacity = "1";
@@ -275,8 +295,7 @@ function start(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, program: We
   };
   canvas.addEventListener("webglcontextlost", onLost);
   const unfollow = nowPlaying.subscribe(follow);
-  const already = nowPlaying.get();
-  if (already) follow(already);
+  follow(nowPlaying.get());
 
   return () => {
     cancelAnimationFrame(frame);
