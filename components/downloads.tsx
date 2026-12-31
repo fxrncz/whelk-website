@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { site, type Platform } from "@/lib/site";
 
@@ -22,7 +23,7 @@ export function Downloads() {
   return (
     <ul className="border-b border-white/20">
       {PLATFORMS.map(({ id, name, note }) => {
-        const href = site.downloads[id];
+        const href = site.downloads[id] && site.pages[id];
         const row = (
           <>
             <span className="text-[clamp(2.5rem,9vw,7.5rem)] leading-none font-semibold tracking-[-0.05em] transition-transform duration-700 ease-out-expo group-hover:translate-x-2">
@@ -30,7 +31,7 @@ export function Downloads() {
             </span>
             <span className="note mb-[0.4em] text-right text-white/60">
               <span className="block text-white">
-                {href ? "Download" : "Not out yet"}
+                {href ? "Download and install" : "Not out yet"}
                 {yours === id ? " (your system)" : ""}
               </span>
               <span className="hidden sm:block">{note}</span>
@@ -41,7 +42,7 @@ export function Downloads() {
         return (
           <li key={id} className="border-t border-white/20">
             {href ? (
-              <a href={href} className={`group ${layout}`}>{row}</a>
+              <Link href={href} className={`group ${layout}`}>{row}</Link>
             ) : (
               <div className={layout}>{row}</div>
             )}

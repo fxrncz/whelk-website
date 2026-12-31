@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { Island } from "@/components/island";
 import { site } from "@/lib/site";
 import "./globals.css";
 
@@ -22,7 +23,11 @@ export const viewport: Viewport = { themeColor: "#ffffff" };
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={inter.variable}>
-      <body>{children}</body>
+      <body>
+        {/* Here and not in a page, so that the music goes on from one to the next. */}
+        <Island />
+        {children}
+      </body>
     </html>
   );
 }

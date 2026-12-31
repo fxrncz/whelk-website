@@ -12,11 +12,13 @@ export const site = {
   url: null as string | null,
   portfolio: "https://www.francisoliver.site",
   email: "contact@francisoliver.site",
-  /** Direct links to the installers. While null, the page says the app is not out yet. */
+  /** The installers, in `public/downloads`. While null, the page says the app is not out yet. */
   downloads: {
-    windows: null,
-    macos: null,
+    windows: "/downloads/Whelk_0.1.0_x64-setup.exe",
+    macos: "/downloads/Whelk_0.1.0_aarch64.dmg",
   } as Record<Platform, string | null>,
+  /** Pages with the instructions, one per system. The button on each goes straight to the file. */
+  pages: { windows: "/download/windows", macos: "/download/mac" } as Record<Platform, string>,
 };
 
-export const released = Object.values(site.downloads).some(Boolean);
+export const released = Object.values(site.downloads).every(Boolean);

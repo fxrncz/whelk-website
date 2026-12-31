@@ -16,10 +16,8 @@ Edit [`lib/site.ts`](lib/site.ts):
 
 - `name`: the app's name.
 - `url`: the subdomain, for link previews.
-- `downloads`: links to the installers. While both are `null`, the page says the app is not out yet.
+- `downloads`: the installers. Put a new one in `public/downloads` and change its name here; its size and checksum on the page follow by themselves (`lib/installers.ts`), after a restart in development. While one is `null`, its page cannot be built, so remove that page and tab as well.
 - `version`: keep in step with `../dynamic-island/src-tauri/tauri.conf.json`.
-
-The app's repository is private, so links to its GitHub releases will not work for visitors. Host the installers somewhere public.
 
 ## The songs
 
@@ -43,5 +41,7 @@ To change a song, look it up at `https://itunes.apple.com/search?entity=song&ter
 - `components/glass-nav.tsx`: the glass navigation. At the end of the page (`data-end`) it folds into a circle. To add an item, extend `ITEMS` and give its section an `id` and `data-section`; dark sections need `data-tone="dark"`
 - `components/hero.tsx`: the hero's button and clock
 - `app/icon.svg`, `app/favicon.ico`, `app/apple-icon.png`, `components/whelk-icon.tsx`: the app's icon, from `../dynamic-island/src-tauri/icons`. If it changes there, copy it again
+- `app/download/`: one page per system, with the tabs and the wallpaper in the shared layout. `/download` sends visitors to their own system (`next.config.ts`)
+- `components/download-page.tsx`, `components/download-scenes.tsx`: the parts of those pages, and the drawn steps. `public/download/` holds pictures of the app itself, taken from its browser demo (`pnpm dev` in `../dynamic-island`); take them again when its design changes
 - `components/ui/`: shadcn components. Add more with `npx shadcn@latest add <name>`
 - `.claude/skills/`: motion and design skills copied from the portfolio

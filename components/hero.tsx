@@ -1,7 +1,7 @@
 "use client";
 
 import { Play, SkipForward } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { nowPlaying } from "@/lib/island/now-playing";
 import { sound } from "@/lib/island/sound";
@@ -25,15 +25,17 @@ export function PlayButton() {
 
 /** Makes the letters of the headline dance: low notes move the first ones, high notes the last. */
 export function Dance() {
+  const here = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    const text = document.querySelector<HTMLElement>("[data-dance]");
-    const span = document.querySelector("#hero-span");
-    if (!text || !span || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const section = here.current?.closest("section");
+    const text = section?.querySelector<HTMLElement>("[data-dance]");
+    if (!section || !text || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const letters = Array.from(text.querySelectorAll("i"));
     let visible = true;
     let dancing = false;
     const seen = new IntersectionObserver(([entry]) => (visible = entry.isIntersecting));
-    seen.observe(span);
+    // On the first page the hero stays put while the page slides over it.
+    seen.observe(section.parentElement?.querySelector("#hero-span") ?? text);
     const unfollow = sound.follow(({ bands }) => {
       const dance = visible && !isLite() && bands.some(Boolean);
       if (!dance && !dancing) return;
@@ -49,7 +51,7 @@ export function Dance() {
       unfollow();
     };
   }, []);
-  return null;
+  return <span ref={here} hidden />;
 }
 
 /** The visitor's own time, as in the menu bar. Empty until the page runs in their browser. */

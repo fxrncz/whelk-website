@@ -262,7 +262,7 @@ function start(canvas: HTMLCanvasElement, gl: WebGLRenderingContext, program: We
     canvas.height = Math.round(h * scale);
     gl.viewport(0, 0, canvas.width, canvas.height);
     // The shell stays below the text. Its offset, as its position on screen moves during the intro.
-    if (text) horizon = Math.max(0.3, 1 - (text.offsetTop + text.offsetHeight) / h);
+    if (text) horizon = Math.max(0.2, 1 - (text.offsetTop + text.offsetHeight) / h);
     if (now && !lost) draw();
   };
   const size = new ResizeObserver(() => {

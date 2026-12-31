@@ -3,7 +3,6 @@ import { Downloads } from "@/components/downloads";
 import { GlassNav } from "@/components/glass-nav";
 import { Clock, Dance, PlayButton } from "@/components/hero";
 import { Burst, Intro, Ripple } from "@/components/intro";
-import { Island } from "@/components/island";
 import { ScrollMotion } from "@/components/scroll-motion";
 import { Scenes } from "@/components/scenes";
 import { Shell } from "@/components/shell";
@@ -27,7 +26,7 @@ const QUESTIONS = [
   [
     "When can I install it?",
     released
-      ? "Now. The installers are at the bottom of this page."
+      ? "Now. Pick your system at the bottom of this page, and follow the steps there."
       : "Not yet. It works, but there are no installers to share so far. They will appear at the bottom of this page.",
   ],
   [
@@ -44,10 +43,11 @@ const QUESTIONS = [
 export default function Home() {
   return (
     <>
-      <a href="#how" className="fixed top-3 left-3 z-70 -translate-y-20 rounded-full bg-black px-5 py-3 text-sm font-medium text-white focus:translate-y-0">
-        Skip to content
-      </a>
-      <Island />
+      <nav aria-label="Skip">
+        <a href="#how" className="fixed top-3 left-3 z-70 -translate-y-20 rounded-full bg-black px-5 py-3 text-sm font-medium text-white focus:translate-y-0">
+          Skip to content
+        </a>
+      </nav>
       <Intro />
       <ScrollMotion />
       <GlassNav />

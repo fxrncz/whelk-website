@@ -14,7 +14,7 @@ export function Intro() {
       <div data-intro className={styles.black}>
         <div className={styles.glow} />
       </div>
-      <div className={styles.flight}>
+      <div data-flight className={styles.flight}>
         <div className={styles.record} style={{ background: coverOf(TRACKS[0]) }}>
           <div className={styles.grooves} />
         </div>

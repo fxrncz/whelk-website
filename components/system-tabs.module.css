@@ -1,0 +1,92 @@
+.bar {
+  position: fixed;
+  /* Below the notch, also while that announces a song. */
+  top: 74px;
+  left: 50%;
+  z-index: 40;
+  display: flex;
+  gap: 0.5rem;
+  color: #000;
+  translate: -50% 0;
+  animation: arrive 900ms var(--landed) cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@media (max-height: 30rem) {
+  .bar {
+    top: 42px;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(-3rem) scale(0.8);
+  }
+}
+.bar ul,
+.home {
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.74);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(180%);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.9),
+    inset 1px 1px 1px rgb(255 255 255 / 0.8),
+    0 0 0 0.5px rgb(0 0 0 / 0.1),
+    0 10px 30px rgb(0 0 0 / 0.14);
+}
+.home {
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  place-items: center;
+  transition: transform 500ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.home svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+@media (hover: hover) {
+  .home:hover {
+    transform: rotate(-14deg) scale(1.06);
+  }
+}
+.bar ul {
+  position: relative;
+  display: grid;
+  width: min(17rem, calc(100vw - 6rem));
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+}
+/* The lens slides to the one that is open. */
+.bar ul::before {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.16);
+  transform: translateX(calc(var(--at) * 100%));
+  transition: transform 600ms cubic-bezier(0.3, 1.35, 0.5, 1);
+}
+.bar li a {
+  position: relative;
+  display: grid;
+  height: 2.75rem;
+  place-items: center;
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+:global([data-lite]) :is(.bar ul, .home) {
+  background: rgb(250 250 252 / 0.95);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar,
+  .bar * ,
+  .bar ul::before {
+    animation: none;
+    transition: none;
+  }
+}

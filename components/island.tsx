@@ -100,7 +100,7 @@ export function Island() {
     return () => m.stop();
   }, []);
   useEffect(() => morph.current?.to(shapes[mode]), [shapes, mode]);
-  // It gulps as the record of the intro lands in it.
+  // It gulps as the record of the intro lands in it, or a download.
   const wanted = useRef(shapes.compact);
   useEffect(() => {
     wanted.current = shapes[mode];
@@ -108,15 +108,19 @@ export function Island() {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
     let stopped = false;
-    void landing().then((seen) => {
+    const gulp = () => {
       const { compact } = shapesFor(openWidth());
-      if (stopped || !seen || wanted.current.height !== compact.height) return;
+      if (stopped || wanted.current.height !== compact.height) return;
       morph.current?.to({ ...compact, width: compact.width + 34, height: compact.height + 13, radius: 20, art: { size: 31, x: 8, y: 8, radius: 9 } });
+      clearTimeout(timer);
       timer = setTimeout(() => morph.current?.to(wanted.current), GULP_MS);
-    });
+    };
+    void landing().then((seen) => seen && gulp());
+    const unfollow = islandRequest.onFeed(gulp);
     return () => {
       stopped = true;
       clearTimeout(timer);
+      unfollow();
     };
   }, []);
   useEffect(() => morph.current?.reach(near && !expanded), [near, expanded]);

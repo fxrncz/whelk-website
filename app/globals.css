@@ -53,6 +53,15 @@
   /* Size of the closed island. Keep in sync with `compact` in lib/island/shape.ts. */
   --notch: 220px;
 }
+/* Only a visit that begins on the first page has the intro; see components/system-tabs.tsx. */
+:root:has([data-no-intro]),
+:root[data-seen] {
+  --intro: 0s;
+  --landed: 0.25s;
+}
+[data-seen] :is([data-intro], [data-flight]) {
+  display: none;
+}
 @media (min-width: 32rem) {
   :root {
     --notch: 330px;
